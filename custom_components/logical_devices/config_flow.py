@@ -327,6 +327,7 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
                     for device in self.config_entry.runtime_data.logical_devices
                 ],
                 mode=selector.SelectSelectorMode.DROPDOWN,
+                sort=True,
             )
         )
 
