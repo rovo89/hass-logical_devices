@@ -113,8 +113,8 @@ Out of scope for the MVP:
 Automatic backing-device labeling is required before the MVP is complete.
 Implementation is explicitly deferred from the current development sequence.
 
-- Display name: `Logical Device Backend`
-- Slug: `logical_device_backend`
+- Display name: `Logical Device Backing Device`
+- Slug: `logical_device_backing_device`
 - Automatic labeling is enabled by default.
 - Treat this label as exclusively owned by the integration. No provenance ledger is
   required.

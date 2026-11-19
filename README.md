@@ -162,8 +162,8 @@ This feature remains part of the planned MVP but is currently deferred.
 When a backing device supplies at least one entity used by a proxy, Logical Devices
 will apply this Home Assistant label:
 
-- Name: `Logical Device Backend`
-- Slug: `logical_device_backend`
+- Name: `Logical Device Backing Device`
+- Slug: `logical_device_backing_device`
 
 The label makes backing devices easy to filter from selected Home Assistant overview
 pages. It does not hide, disable, move, or reassign those devices.
