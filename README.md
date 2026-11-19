@@ -203,8 +203,9 @@ Implemented:
   cleanup that preserves backing entities and parent logical devices
 - Config-entry setup, failure cleanup, platform forwarding, unload, stored-device
   reconciliation, and reload identity tests
-- Official Home Assistant pytest harness with a full persisted-sensor setup,
-  state-update, unload, reload, registry, and identity lifecycle test
+- Official Home Assistant pytest harness with full persisted sensor and binary-sensor
+  setup, state-update, unavailable/missing-source, unload, reload, registry, identity,
+  and listener-resumption lifecycle coverage
 - Privacy-preserving config-entry diagnostics for proxy and registry health
 - Reproducible Nix and Python development environment
 - Ruff, strict mypy, pytest, `nixd`, `nixfmt`, and shared VS Code tasks
@@ -212,8 +213,7 @@ Implemented:
 Deferred or not yet implemented:
 
 - Backing-device label reconciliation (deferred)
-- Full-runtime lifecycle coverage beyond the persisted-sensor happy path, including
-  binary-sensor, switch, and management-flow scenarios
+- Full-runtime lifecycle coverage for switch proxies and management-flow scenarios
 - Release packaging and marketplace distribution (deferred during dogfooding)
 
 See the [issue tracker](https://forgejo.goldenranch.app/sarah/hass-logical_devices/issues)
