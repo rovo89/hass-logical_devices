@@ -234,7 +234,6 @@ async def test_management_menu_omits_native_device_edits(tmp_path: Path) -> None
     assert {option["value"] for option in action_selector.config["options"]} == {
         "create",
         "create_proxy",
-        "delete",
         "rename_proxy",
         "rebind_proxy",
         "delete_proxy",

@@ -12,7 +12,6 @@ from homeassistant.helpers import selector
 from .const import (
     ACTION_CREATE,
     ACTION_CREATE_PROXY,
-    ACTION_DELETE,
     ACTION_DELETE_PROXY,
     ACTION_REBIND_PROXY,
     ACTION_RENAME_PROXY,
@@ -73,7 +72,6 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
         if manager.logical_devices:
             actions |= {
                 ACTION_CREATE_PROXY: "Create proxy",
-                ACTION_DELETE: "Delete logical device",
             }
         if manager.proxies:
             actions[ACTION_RENAME_PROXY] = "Rename proxy"
@@ -86,7 +84,6 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
                 ACTION_RENAME_PROXY: self.async_step_rename_proxy,
                 ACTION_REBIND_PROXY: self.async_step_rebind_proxy,
                 ACTION_DELETE_PROXY: self.async_step_delete_proxy,
-                ACTION_DELETE: self.async_step_delete,
             }.get(user_input[CONF_ACTION])
             if step is None:  # The selector constrains this value.
                 raise ValueError(user_input[CONF_ACTION])
@@ -241,23 +238,6 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
                 }
             ),
             errors=errors,
-        )
-
-    async def async_step_delete(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Delete a logical device after explicit confirmation."""
-        if user_input is not None:
-            await self.config_entry.runtime_data.async_delete(
-                user_input[CONF_DEVICE_ID]
-            )
-            return self.async_create_entry(data={})
-        return self.async_show_form(
-            step_id="delete",
-            data_schema=probatio.Schema(
-                {probatio.Required(CONF_DEVICE_ID): self._device_selector()}
-            ),
-            description_placeholders={"warning": "This cannot be undone."},
         )
 
     async def async_step_delete_proxy(

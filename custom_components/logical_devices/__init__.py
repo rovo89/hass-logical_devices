@@ -3,7 +3,9 @@
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 
+from .const import DOMAIN
 from .manager import LogicalDeviceManager
 
 type LogicalDevicesConfigEntry = ConfigEntry[LogicalDeviceManager]
@@ -37,3 +39,27 @@ async def async_unload_entry(
 ) -> bool:
     """Unload Logical Devices."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_config_entry_device(
+    hass: HomeAssistant,
+    entry: LogicalDevicesConfigEntry,
+    device_entry: dr.DeviceEntry,
+) -> bool:
+    """Delete an integration-owned logical device from Home Assistant's UI."""
+    logical_device_id = next(
+        (
+            identifier
+            for domain, identifier in device_entry.identifiers
+            if domain == DOMAIN
+        ),
+        None,
+    )
+    if logical_device_id is None:
+        return False
+    try:
+        entry.runtime_data.get(logical_device_id)
+    except KeyError:
+        return False
+    await entry.runtime_data.async_delete(logical_device_id)
+    return True

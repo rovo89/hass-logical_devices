@@ -40,10 +40,6 @@
           "backing_entity_id": "Backing entity"
         }
       },
-      "delete": {
-        "title": "Delete logical device",
-        "description": "{warning}"
-      },
       "delete_proxy": {
         "title": "Delete proxy",
         "description": "{warning}",

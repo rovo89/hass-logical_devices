@@ -1,18 +1,22 @@
 """Tests for config-entry setup and unload orchestration."""
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 from unittest.mock import patch
 
 import pytest
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 
 from custom_components.logical_devices import (
     PLATFORMS,
     LogicalDevicesConfigEntry,
+    async_remove_config_entry_device,
     async_setup_entry,
     async_unload_entry,
 )
+from custom_components.logical_devices.const import DOMAIN
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -20,6 +24,8 @@ if TYPE_CHECKING:
 
 class FakeEntry:
     """Minimal config entry with optional runtime data."""
+
+    runtime_data: FakeManager
 
     def __init__(self) -> None:
         """Initialize the entry identity."""
@@ -34,10 +40,28 @@ class FakeManager:
         self.hass = hass
         self.config_entry_id = config_entry_id
         self.loaded = False
+        self.deleted: list[str] = []
 
     async def async_load(self) -> None:
         """Record loading."""
         self.loaded = True
+
+    def get(self, logical_device_id: str) -> object:
+        """Resolve the one configured logical device."""
+        if logical_device_id != "logical-device-id":
+            raise KeyError(logical_device_id)
+        return object()
+
+    async def async_delete(self, logical_device_id: str) -> None:
+        """Record native device deletion."""
+        self.deleted.append(logical_device_id)
+
+
+@dataclass
+class FakeDeviceEntry:
+    """Minimal Home Assistant device-registry entry."""
+
+    identifiers: set[tuple[str, str]]
 
 
 class FakeConfigEntries:
@@ -117,6 +141,43 @@ async def test_setup_failure_clears_partial_runtime_data(tmp_path: Path) -> None
         await async_setup_entry(hass, entry)
 
     assert not hasattr(raw_entry, "runtime_data")
+
+
+async def test_native_device_removal_deletes_logical_device(tmp_path: Path) -> None:
+    """The native overflow action delegates cascading logical-device cleanup."""
+    hass = _hass(tmp_path, FakeConfigEntries())
+    raw_entry = FakeEntry()
+    manager = FakeManager(hass, raw_entry.entry_id)
+    raw_entry.runtime_data = manager
+
+    removed = await async_remove_config_entry_device(
+        hass,
+        cast("LogicalDevicesConfigEntry", raw_entry),
+        cast(
+            "dr.DeviceEntry",
+            FakeDeviceEntry({(DOMAIN, "logical-device-id")}),
+        ),
+    )
+
+    assert removed
+    assert manager.deleted == ["logical-device-id"]
+
+
+async def test_native_device_removal_rejects_unowned_device(tmp_path: Path) -> None:
+    """The native hook cannot delete a device not owned by this integration."""
+    hass = _hass(tmp_path, FakeConfigEntries())
+    raw_entry = FakeEntry()
+    manager = FakeManager(hass, raw_entry.entry_id)
+    raw_entry.runtime_data = manager
+
+    removed = await async_remove_config_entry_device(
+        hass,
+        cast("LogicalDevicesConfigEntry", raw_entry),
+        cast("dr.DeviceEntry", FakeDeviceEntry({("other", "logical-device-id")})),
+    )
+
+    assert not removed
+    assert manager.deleted == []
 
 
 @pytest.mark.parametrize("unload_result_value", [True, False])
