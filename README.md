@@ -130,6 +130,36 @@ This model intentionally supports:
 
 Proxy-to-proxy mappings are rejected in the MVP to prevent dependency cycles.
 
+## Derived, Aggregated, and Calculated Entities
+
+Logical Devices intentionally gives each Proxy Entity exactly one Backing Entity. To
+add a value derived from multiple entities, first create an appropriate Home
+Assistant helper and then use that helper entity as the proxy's Backing Entity.
+
+For example, to add an average-temperature entity named `Bar` to a Logical Device
+named `Foo`:
+
+1. In Home Assistant, create a helper that calculates the desired value from its
+   source entities.
+2. Name the helper `(Backing) Foo Bar`.
+3. In the Logical Devices configuration, create `Bar` on `Foo` and select the helper
+   entity as its Backing Entity.
+4. Open the helper entity's settings and turn off **Visible**. Do not turn off
+   **Enabled**; a disabled helper cannot supply state to the Proxy Entity.
+
+The recommended helper naming scheme is:
+
+```text
+(Backing) <Logical Device name> <Proxy Entity name>
+```
+
+The `(Backing)` prefix distinguishes the implementation-facing helper from the
+stable Proxy Entity intended for dashboards, automations, and scripts. The helper is
+an ordinary Home Assistant entity and is not owned by the Logical Device. Hiding it
+keeps it out of Home Assistant's automatically generated UI while it continues to
+update and remains searchable in entity selectors. Deleting the Proxy Entity or
+Logical Device does not delete or modify the helper.
+
 ## Planned MVP
 
 The MVP will provide:
