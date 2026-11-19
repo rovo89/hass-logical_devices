@@ -206,7 +206,7 @@ async def test_create_persists_only_identity_and_registers_native_metadata(
     registry = FakeMetadataDeviceRegistry()
 
     with patch.object(dr, "async_get", return_value=registry):
-        logical_device = await manager.async_create("Water Pump", "utility")
+        logical_device = await manager.async_create()
 
     assert store.saved == [
         {
@@ -216,8 +216,8 @@ async def test_create_persists_only_identity_and_registers_native_metadata(
     ]
     assert registry.identifier == (DOMAIN, logical_device.id)
     assert registry.entry is not None
-    assert registry.entry.name == "Water Pump"
-    assert registry.entry.area_id == "utility"
+    assert registry.entry.name == "Logical Device"
+    assert registry.entry.area_id is None
 
 
 async def test_get_name_uses_native_user_name(tmp_path: Path) -> None:

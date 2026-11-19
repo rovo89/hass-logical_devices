@@ -8,7 +8,6 @@ MANUFACTURER: Final = "Logical Devices"
 MODEL: Final = "Logical Device"
 
 CONF_ACTION: Final = "action"
-CONF_AREA_ID: Final = "area_id"
 CONF_BACKING_ENTITY_ID: Final = "backing_entity_id"
 CONF_DEVICE_ID: Final = "device_id"
 CONF_NAME: Final = "name"

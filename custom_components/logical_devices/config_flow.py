@@ -17,7 +17,6 @@ from .const import (
     ACTION_REBIND_PROXY,
     ACTION_RENAME_PROXY,
     CONF_ACTION,
-    CONF_AREA_ID,
     CONF_BACKING_ENTITY_ID,
     CONF_DEVICE_ID,
     CONF_NAME,
@@ -158,23 +157,11 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
         )
 
     async def async_step_create(
-        self, user_input: dict[str, Any] | None = None
+        self, _user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Create a logical device."""
-        if user_input is not None:
-            await self.config_entry.runtime_data.async_create(
-                user_input[CONF_NAME], user_input.get(CONF_AREA_ID)
-            )
-            return self.async_create_entry(data={})
-        return self.async_show_form(
-            step_id="create",
-            data_schema=probatio.Schema(
-                {
-                    probatio.Required(CONF_NAME): selector.TextSelector(),
-                    probatio.Optional(CONF_AREA_ID): selector.AreaSelector(),
-                }
-            ),
-        )
+        """Create an unassigned logical device with a generic native name."""
+        await self.config_entry.runtime_data.async_create()
+        return self.async_create_entry(data={})
 
     async def async_step_rename_proxy(
         self, user_input: dict[str, Any] | None = None

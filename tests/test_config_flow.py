@@ -10,6 +10,7 @@ from homeassistant.helpers import entity_registry as er
 
 from custom_components.logical_devices.config_flow import LogicalDevicesOptionsFlow
 from custom_components.logical_devices.const import (
+    ACTION_CREATE,
     ACTION_CREATE_PROXY,
     ACTION_DELETE_PROXY,
     ACTION_REBIND_PROXY,
@@ -67,6 +68,7 @@ class FakeManager:
             ),
         )
         self.created: list[dict[str, Any]] = []
+        self.logical_device_creations = 0
         self.deleted: list[str] = []
         self.rebound: list[dict[str, Any]] = []
         self.renamed: list[tuple[str, str]] = []
@@ -81,6 +83,10 @@ class FakeManager:
     def get_name(self, logical_device_id: str) -> str:
         """Return the configured device-registry display name."""
         return self.device_names[logical_device_id]
+
+    async def async_create(self) -> None:
+        """Record generic logical-device creation."""
+        self.logical_device_creations += 1
 
     async def async_create_proxy(
         self,
@@ -200,6 +206,19 @@ async def test_create_proxy_action_routes_to_native_form(tmp_path: Path) -> None
         CONF_NAME: "Temperature",
         CONF_BACKING_ENTITY_ID: "sensor.source",
     }
+
+
+async def test_create_logical_device_uses_native_defaults(tmp_path: Path) -> None:
+    """Logical-device creation completes without a metadata prompt."""
+    _, flow, manager, _ = _flow(tmp_path)
+
+    result = cast(
+        "dict[str, Any]",
+        await flow.async_step_init({CONF_ACTION: ACTION_CREATE}),
+    )
+
+    assert result["type"] == "create_entry"
+    assert manager.logical_device_creations == 1
 
 
 async def test_management_menu_omits_native_device_edits(tmp_path: Path) -> None:
