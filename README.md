@@ -407,26 +407,6 @@ backend managers.
 For the complete engineering invariants and agent workflow, see
 [AGENTS.md](AGENTS.md).
 
-## Repository Layout
-
-```mermaid
-flowchart TB
-    root["logical_devices/"]
-    component_dir["custom_components/logical_devices/"]
-    tests_dir["tests/"]
-    vscode_dir[".vscode/"]
-    root_files[".envrc<br/>AGENTS.md<br/>flake.nix<br/>flake.lock<br/>LICENSE<br/>pyproject.toml<br/>uv.lock"]
-    component_files["__init__.py<br/>backing_entity.py<br/>binary_sensor.py<br/>brand/<br/>config_flow.py<br/>const.py<br/>diagnostics.py<br/>manager.py<br/>manifest.json<br/>models.py<br/>sensor.py<br/>strings.json<br/>switch.py<br/>translations/"]
-    test_files["conftest.py<br/>test_runtime.py<br/>test_*.py"]
-
-    root --> component_dir
-    root --> tests_dir
-    root --> vscode_dir
-    root --> root_files
-    component_dir --> component_files
-    tests_dir --> test_files
-```
-
 ## Contributing
 
 Bug reports, design discussions, and focused contributions are welcome through the
