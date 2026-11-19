@@ -1,0 +1,300 @@
+# Logical Devices Agent Guide
+
+This file contains the working rules and project context for coding agents operating
+in this repository. Read it before changing code.
+
+## Project Purpose
+
+Logical Devices (`logical_devices`) is an open-source Home Assistant custom
+integration. It creates user-defined logical devices containing proxy entities backed
+by existing Home Assistant entities. It is intended for eventual HACS distribution.
+
+The central invariant is:
+
+> Logical devices own proxy entities. Proxy entities reference backing entities.
+> Backing devices are never assigned to logical devices; they are only labeled when
+> their entities are used.
+
+End users must be able to manage the integration entirely through the Home Assistant
+UI. Do not require YAML, Python, templates, or an external service.
+
+## Required Terminology
+
+Use these terms consistently in code, UI text, tests, and documentation:
+
+- **Logical Device**: A user-defined Home Assistant device owned by this integration.
+- **Proxy Entity**: An entity owned by this integration that mirrors and delegates to
+  one backing entity.
+- **Backing Entity**: An existing Home Assistant entity supplying a proxy's state and
+  behavior.
+- **Backing Device**: The Home Assistant device associated with a backing entity, if
+  any.
+
+Never use “physical device” as a synonym for backing device. A backing device may be
+physical, software-defined, or virtual.
+
+## Non-Negotiable Domain Rules
+
+1. A logical device contains only proxy entities, never backing devices.
+2. Each proxy belongs to exactly one logical device.
+3. Each proxy references exactly one backing entity in the MVP.
+4. A logical device may contain proxies sourced from multiple backing devices.
+5. Entities from one backing device may feed multiple logical devices.
+6. Multiple proxies may reference the same backing entity.
+7. Never move, import, reassign, rename, disable, or delete backing entities or
+   backing devices.
+8. Backing entities without a device association must work.
+9. Proxy-to-proxy mappings are rejected in the MVP. Do not add graph or cycle support
+   until this decision is explicitly revisited.
+10. Deleting a logical device deletes its proxies and integration-owned registry
+    records, listeners, and configuration, but never its backing resources.
+
+## Identity and Persistence
+
+- The integration uses one singleton config entry to manage all logical devices.
+- Persist definitions in a versioned Home Assistant `Store`; do not introduce a
+  separate database.
+- Logical-device and proxy identities are generated UUIDs.
+- A proxy unique ID must not depend on its name, entity ID, backing entity, backing
+  device, or logical-device display name.
+- Renaming or moving a logical device must preserve proxy identities.
+- Rebinding a proxy must preserve its unique ID and entity-registry identity.
+- Store the backing entity-registry entry ID when available, plus its last known
+  entity ID. Allow an entity-ID-only fallback for entities without registry entries.
+- Persisted data is parsed at the storage boundary into typed immutable models.
+  Reject malformed or inconsistent stored data explicitly.
+- Removing a proxy permanently removes its entity-registry entry. Re-adding the same
+  source creates a new proxy identity.
+
+## MVP Scope
+
+Initial proxy platforms:
+
+- `sensor`
+- `binary_sensor`
+- `switch`
+
+Later platforms may include number, select, button, light, fan, cover, and climate.
+Keep shared management and source-resolution logic platform-independent.
+
+Out of scope for the MVP:
+
+- Computed or multi-source entities
+- Expression engines
+- Automatic backing-device imports
+- Moving backing entities between devices
+- Modifying original integrations
+- Multi-source fallback behavior
+- Supporting every Home Assistant platform
+- A custom database or external controller
+
+## Proxy Behavior
+
+- Use event-driven state tracking rather than polling.
+- A proxy is unavailable when its backing entity is unavailable or missing. Never
+  present a stale measurement as valid.
+- Sensors mirror native value, native unit, device class, state class, availability,
+  and only attributes appropriate for a sensor.
+- Binary sensors mirror binary state, device class, and availability.
+- Switches mirror on/off state and delegate `turn_on` and `turn_off` to the backing
+  switch.
+- Do not blindly copy backing entity attributes.
+- Subscribe and unsubscribe through one idempotent lifecycle path used by removal,
+  rebinding, config-entry unload, and logical-device deletion.
+- Rebinding must remove the old subscription, persist the new source, subscribe to
+  it, refresh state and metadata, preserve identity, and reconcile labels without a
+  Home Assistant restart.
+- Listen for entity-registry updates so ordinary backing entity renames continue to
+  resolve through registry identity.
+
+## Backing Device Labels
+
+Automatic backing-device labeling is required before the MVP is complete.
+
+- Display name: `Logical Device Backend`
+- Slug: `logical_device_backend`
+- Automatic labeling is enabled by default.
+- Treat this label as exclusively owned by the integration. No provenance ledger is
+  required.
+- Derive the required labeled-device set from current proxy assignments; do not rely
+  on fragile reference counters.
+- Add the label when a backing device first becomes referenced.
+- Retain it while any proxy references an entity on that device.
+- Remove it after the last reference disappears.
+- Reconcile old and new devices after rebinding, entity-to-device changes, logical
+  device deletion, and Home Assistant startup.
+- Preserve every unrelated label and all other device metadata.
+- Handle backing entities without devices gracefully.
+
+## UI Direction
+
+- Use native Home Assistant config and options flows for the MVP.
+- Use native selectors, including entity and area selectors.
+- A dedicated management panel is deferred until the backend lifecycle is proven.
+- Keep managers independent of the temporary options-flow UI so a future WebSocket
+  API and panel can replace it cleanly.
+- Device deletion must require explicit confirmation.
+- UI copy may show backing device information for identification, but must never imply
+  that the backing device is assigned to a logical device.
+
+## Current Repository State
+
+Implemented:
+
+- Loadable custom-integration scaffold and singleton config flow
+- Versioned storage models
+- Persistent logical-device definitions
+- Home Assistant device-registry creation, update, and removal
+- Native logical-device create, rename/move, and delete flow
+- Persistent proxy definitions with stable identities
+- Manager-level proxy create, lookup, rebind, and delete operations
+- Cascading removal of proxy definitions when a logical device is deleted
+- Python 3.14 Nix development shell and locked Python dependencies
+- Ruff, strict mypy, pytest, VS Code tasks, `nixd`, and `nixfmt`
+
+Not yet implemented:
+
+- Runtime proxy entities or platform modules
+- Event-driven backing-state resolver
+- Proxy CRUD in the options flow
+- Entity-registry cleanup for live proxies
+- Backing entity rename handling
+- Backing-device label manager
+- Broad manager/config-flow/platform lifecycle tests
+- HACS metadata and release documentation
+
+The next intended milestone is the live proxy entity foundation and event-driven
+backing-state subscription. Keep it incremental: establish and test shared lifecycle
+behavior before implementing all three platforms.
+
+## Repository Layout
+
+```text
+custom_components/logical_devices/
+  __init__.py       Config-entry setup and unload
+  config_flow.py    Initial setup and temporary native management UI
+  const.py          Integration constants
+  manager.py        Logical-device and proxy-definition lifecycle
+  models.py         Strict persistent models and validation
+  manifest.json     Home Assistant integration manifest
+  strings.json      Source UI strings
+  translations/     Localized UI strings
+tests/               Automated tests
+flake.nix            Canonical development shell and Nix checks
+pyproject.toml       Python dependencies and tool configuration
+uv.lock              Locked Python environment
+.vscode/             Shared editor recommendations, settings, and tasks
+```
+
+Do not treat these conceptual boundaries as a mandate for needless abstractions.
+Prefer small cohesive modules, but split platform entities, backing resolution, and
+label reconciliation out of `manager.py` as those features are introduced.
+
+## Development Environment
+
+`flake.nix` is the canonical development entry point. Do not assume a global Python.
+
+Initial setup:
+
+```bash
+nix develop path:.
+uv sync
+```
+
+Normal verification:
+
+```bash
+uv run ruff format --check .
+uv run ruff check .
+uv run mypy custom_components/logical_devices tests
+uv run pytest
+nix flake check path:.
+```
+
+Use `uv run ruff format .` to format Python. Use `nixfmt flake.nix` to format the
+flake. The default VS Code build task runs non-mutating project checks.
+
+The project currently targets Home Assistant 2026.11 and Python 3.14. Before changing
+Home Assistant versions or using uncertain APIs, verify them against the installed
+Home Assistant source and current official developer documentation. Prefer installed
+source as the exact-version authority.
+
+## Python and Type-Checking Standards
+
+- Fully annotate project code, including return types.
+- Strict mypy must pass.
+- Prefer precise types, immutable dataclasses, literals, and narrow interfaces.
+- Contain `Any` at serialization and Home Assistant framework boundaries.
+- Do not allow untyped dictionaries or `Any` to spread into managers or entities.
+- Avoid blanket `# type: ignore`. Any necessary ignore must include an error code and
+  should explain a non-obvious framework limitation.
+- Do not disable strict checking for an entire module to work around one API boundary.
+- Keep Ruff configuration centralized in `pyproject.toml`.
+- Home Assistant 2026.11 uses `probatio.Schema` for flow schemas. Do not copy older
+  examples using `voluptuous.Schema` without verifying compatibility.
+- Use current Python 3.14 syntax. Do not add `from __future__ import annotations`.
+
+## Home Assistant Engineering Standards
+
+- Use supported public Home Assistant APIs.
+- Follow Home Assistant's asynchronous execution model; never block the event loop.
+- Use device and entity registries as authoritative registries, not as integration
+  persistence.
+- Logical devices are device-registry entries identified by `(DOMAIN, uuid)` and tied
+  to the singleton config entry.
+- Proxy entities must use their proxy UUID as `unique_id` and associate with their
+  logical device via device identifiers.
+- Runtime add/remove/rebind must work without restart.
+- Cleanup must be idempotent and must not leak listeners or orphan registry entries.
+- Preserve unrelated registry labels and metadata.
+- Log lifecycle failures with enough identity and source context to diagnose them,
+  without logging secrets.
+- Provide diagnostics where useful as the integration matures.
+
+## Testing Expectations
+
+- Add tests with every lifecycle feature; do not defer all testing to a quality phase.
+- Cover persistence round trips and invalid stored data.
+- Cover stable identity through rename, reload, restart, and source rebinding.
+- Cover runtime create/remove and listener cleanup.
+- Cover missing, unavailable, renamed, removed, and reappearing backing entities.
+- Cover multiple proxies sharing one source and one backing device.
+- Cover logical-device deletion without modifying backing resources.
+- Cover label reconciliation, unrelated-label preservation, and no-device sources.
+- Prefer observable behavior over private implementation details.
+- Run focused tests while iterating, then the complete verification suite before
+  committing.
+- The coverage target in `pyproject.toml` is aspirational until lifecycle fixtures are
+  established; do not lower it merely to make an incomplete test suite appear green.
+
+## Change Discipline
+
+- Work in small, functional, testable milestones.
+- Do not implement all proxy platforms or the full UI in one change.
+- Inspect the worktree before editing and preserve unrelated user changes.
+- Use `apply_patch` for manual file edits.
+- Keep persisted schema changes backward compatible or add an explicit storage
+  migration before bumping the storage version.
+- Do not change a proxy's stable identity during rename or rebind.
+- Do not make destructive changes to backing resources.
+- Do not add dependencies without a concrete need and an updated lock file.
+- Keep `strings.json` and `translations/en.json` synchronized for UI changes.
+- Update this file and the README when architecture, scope, commands, or milestone
+  status materially changes.
+- Do not commit unless the user asks. When asked, verify the relevant checks first and
+  report the resulting commit hash.
+
+## Decision Escalation
+
+Proceed independently on ordinary implementation details. Stop and ask before making
+a choice that would materially change any of these agreed decisions:
+
+- Multiple config entries instead of the singleton model
+- Proxy-to-proxy mappings in the MVP
+- A custom panel before the native-flow backend is proven
+- YAML configuration
+- Multiple backing entities per proxy
+- A separate database or external service
+- Changing ownership or metadata of backing entities/devices beyond the managed label
+- Supporting a new platform in a way that requires rewriting shared managers
+

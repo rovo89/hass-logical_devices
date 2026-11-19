@@ -1,20 +1,352 @@
 # Logical Devices
 
-Logical Devices is a Home Assistant custom integration for creating stable logical
-devices composed of proxy entities backed by existing Home Assistant entities.
+Logical Devices is a custom integration for [Home Assistant](https://www.home-assistant.io/)
+that creates stable, user-defined devices composed of proxy entities backed by
+existing Home Assistant entities.
 
-The project is under active development. The current milestone provides integration
-setup, persistent logical-device and proxy definitions, native logical-device UI
-management, and Home Assistant device-registry entries. Live proxy entities are not
-implemented yet.
+Repository: <https://forgejo.goldenranch.app/sarah/logical_devices>
+
+> [!WARNING]
+> Logical Devices is in early development. The storage model and logical-device
+> management foundation exist, but live proxy entities are not implemented yet. Do
+> not install this repository on a production Home Assistant instance unless you are
+> prepared to test incomplete software and recover from breaking changes.
+
+## Why Logical Devices?
+
+Home Assistant entities usually inherit their organization from the integration and
+device that originally provided them. That is accurate from a hardware or integration
+perspective, but it does not always match how a system is understood and used.
+
+Consider an off-grid water system:
+
+- A smart plug provides the pump relay and power measurement.
+- An ESP32 provides flow, pressure, and tank-level measurements.
+- The ESP32's entities logically belong to both the pump and the tank.
+
+Logical Devices adds an abstraction layer without modifying either backing
+integration:
+
+```text
+Water Pump
+├── switch.water_pump
+│   └── switch.sonoff_s31_relay
+├── sensor.water_pump_power
+│   └── sensor.sonoff_s31_power
+├── sensor.water_pump_flow
+│   └── sensor.esp32_flow_rate
+└── sensor.water_pump_output_pressure
+    └── sensor.esp32_output_pressure
+
+Water Tank
+└── sensor.water_tank_level
+    └── sensor.esp32_tank_level
+```
+
+Automations, dashboards, and scripts can use the stable logical entities. If the
+smart plug is replaced later, `switch.water_pump` can be rebound to the replacement
+relay without changing the logical switch's identity.
+
+## Inspiration and Prior Art
+
+Logical Devices was directly inspired by the separation between **Things** and
+**Equipment** in [openHAB](https://www.openhab.org/).
+
+openHAB distinguishes the integration-facing source of capabilities from the model
+users interact with:
+
+- [Things](https://www.openhab.org/docs/concepts/things) represent devices, services,
+  or other managed sources supplied by bindings. Things expose functionality through
+  channels.
+- [Items](https://www.openhab.org/docs/concepts/items.html) form the application-facing
+  virtual layer used by user interfaces, rules, and persistence.
+- The [semantic model](https://www.openhab.org/docs/tutorial/model) organizes Items as
+  locations, equipment, and points. One Equipment can represent a real-world concept
+  assembled from several Things—for example, a computer whose power control,
+  connectivity, and energy measurement come from different integrations.
+
+That distinction between the integration topology and the user's logical model is the
+key idea behind this project. Logical Devices brings a focused version of it to Home
+Assistant: backing entities remain attached to their original integrations and
+devices, while stable proxy entities are grouped into logical devices that reflect
+how the user understands the system.
+
+Logical Devices is not a port of openHAB's semantic model. Home Assistant has its own
+device, entity, area, label, and registry concepts, and this integration is designed
+around those native APIs. In particular, each proxy remains an ordinary Home
+Assistant entity with one backing source, and each logical device is an ordinary
+Home Assistant device-registry entry.
+
+The design was also informed by existing Home Assistant community projects:
+
+- [Device Tools](https://github.com/eulemitkeule/device-tools), which can create,
+  reorganize, and merge Home Assistant devices and entities
+- [Virtual Devices](https://github.com/kuba2k2/hassio-virtual-devices), which creates
+  programmable software-defined devices and entities
+- [Virtual Components](https://github.com/twrecked/hass-virtual), which provides
+  virtual entities primarily for testing and simulation
+- [Home Activity Manager](https://github.com/PacmanForever/home_activity_manager),
+  which models non-smart appliances using existing sensors and controls
+
+Those projects solve adjacent problems and helped clarify this project's narrower
+ownership model. Logical Devices does not move or modify backing entities. It owns a
+separate proxy layer whose identities remain stable while their backing sources can
+change.
+
+## Core Model
+
+Logical Devices uses four specific terms:
+
+- **Logical Device**: A user-defined Home Assistant device owned by this integration.
+- **Proxy Entity**: An entity owned by this integration that mirrors and delegates to
+  one backing entity.
+- **Backing Entity**: An existing Home Assistant entity that supplies a proxy's state
+  and behavior.
+- **Backing Device**: The Home Assistant device associated with a backing entity, if
+  one exists.
+
+The relationship is always entity-based:
+
+```text
+Logical Device
+├── Proxy Entity A ──> Backing Entity A
+├── Proxy Entity B ──> Backing Entity B
+└── Proxy Entity C ──> Backing Entity C
+```
+
+Backing devices are never imported, moved, assigned to logical devices, or otherwise
+taken over by this integration. They remain fully owned by their original
+integrations.
+
+This model intentionally supports:
+
+- Proxies backed by entities from several different devices
+- Entities from one backing device distributed across several logical devices
+- Several proxies referencing the same backing entity
+- Backing entities that have no associated Home Assistant device
+- Rebinding a proxy while preserving its identity
+
+Proxy-to-proxy mappings are rejected in the MVP to prevent dependency cycles.
+
+## Planned MVP
+
+The MVP will provide:
+
+- UI-based logical-device creation, rename, area assignment, and deletion
+- UI-based proxy creation, rename, source rebinding, and deletion
+- Stable logical-device and proxy identities across restarts and renames
+- Runtime changes without requiring a Home Assistant restart
+- Event-driven state synchronization
+- Availability handling for missing and unavailable backing entities
+- Automatic backing-device labeling for dashboard filtering
+- Automated lifecycle, registry, synchronization, and reconciliation tests
+
+Initial proxy platforms:
+
+- Sensor
+- Binary sensor
+- Switch, including `turn_on` and `turn_off` delegation
+
+Potential later platforms include number, select, button, light, fan, cover, and
+climate.
+
+The MVP will not include computed entities, expression engines, automatic device
+imports, multi-source fallbacks, or a separate database.
+
+## Automatic Backing-Device Labels
+
+When a backing device supplies at least one entity used by a proxy, Logical Devices
+will apply this Home Assistant label:
+
+- Name: `Logical Device Backend`
+- Slug: `logical_device_backend`
+
+The label makes backing devices easy to filter from selected Home Assistant overview
+pages. It does not hide, disable, move, or reassign those devices.
+
+Logical Devices owns this label. It will derive the required labeled-device set from
+the current proxy assignments, preserve unrelated labels, and remove its label after
+the final reference to a backing device disappears.
+
+## Current Status
+
+Implemented:
+
+- Custom-integration and singleton config-entry scaffolding
+- Versioned Home Assistant storage models
+- Stable logical-device definitions
+- Logical-device entries in Home Assistant's device registry
+- Native logical-device create, rename/move, and delete flow
+- Stable persistent proxy definitions
+- Manager-level proxy create, lookup, rebind, and delete operations
+- Cascading proxy-definition removal with logical-device deletion
+- Reproducible Nix and Python development environment
+- Ruff, strict mypy, pytest, `nixd`, `nixfmt`, and shared VS Code tasks
+
+In progress or not yet implemented:
+
+- Live sensor, binary-sensor, and switch proxy entities
+- Event-driven backing-state subscriptions
+- Proxy management forms
+- Backing entity rename and disappearance handling
+- Runtime entity cleanup and registry reconciliation
+- Backing-device label reconciliation
+- HACS packaging and release artifacts
+
+See the [issue tracker](https://forgejo.goldenranch.app/sarah/logical_devices/issues)
+for active work and planned milestones.
+
+## Installation
+
+There is no supported end-user release yet. HACS installation instructions will be
+added after the MVP reaches a testable release.
+
+For development testing, clone the repository and link or copy
+`custom_components/logical_devices` into the Home Assistant configuration directory:
+
+```text
+<home-assistant-config>/custom_components/logical_devices
+```
+
+Restart Home Assistant after initially installing the custom integration, then add
+**Logical Devices** from **Settings → Devices & services → Add integration**.
+
+The current integration can create and manage logical-device definitions, but it does
+not yet expose live proxy entities.
 
 ## Development
 
-```console
+### Requirements
+
+- Nix with flakes enabled
+- direnv is optional but recommended
+- Git
+
+Python is supplied by the flake. A global Python installation is not required.
+
+The current development target is Home Assistant 2026.11 on Python 3.14.
+
+### Set Up the Environment
+
+Clone the canonical repository:
+
+```bash
+git clone https://forgejo.goldenranch.app/sarah/logical_devices.git
+cd logical_devices
+```
+
+Enter the development shell and create the locked Python environment:
+
+```bash
 nix develop path:.
 uv sync
-ruff format --check .
-ruff check .
-mypy custom_components/logical_devices tests
-pytest
 ```
+
+With direnv installed, approve the committed `.envrc` instead:
+
+```bash
+direnv allow
+uv sync
+```
+
+### Run the Checks
+
+```bash
+uv run ruff format --check .
+uv run ruff check .
+uv run mypy custom_components/logical_devices tests
+uv run pytest
+nix flake check path:.
+```
+
+To apply formatting:
+
+```bash
+uv run ruff format .
+nixfmt flake.nix
+```
+
+VS Code users can run **Project: Check**, the default build task, to execute the
+non-mutating Python checks. The workspace also recommends the Python, Pylance, mypy,
+Ruff, direnv, Nix IDE, and TOML extensions.
+
+## Architecture
+
+The backend is intentionally separated from the temporary management UI:
+
+```text
+Config entry
+└── LogicalDeviceManager
+    ├── Versioned storage
+    ├── Logical-device lifecycle
+    ├── Proxy-definition lifecycle
+    ├── Proxy platform entities            (planned)
+    ├── Backing entity resolver            (planned)
+    └── Backing-device label reconciler    (planned)
+```
+
+The project uses one singleton Home Assistant config entry. Logical devices and
+proxies have generated UUID identities independent of their names, entity IDs, and
+backing sources. Definitions are persisted in a versioned Home Assistant `Store`,
+while Home Assistant's device and entity registries remain the authoritative
+registries.
+
+The initial UI uses native Home Assistant config and options flows. A dedicated panel
+may be added later, after the runtime lifecycle is proven, without replacing the
+backend managers.
+
+For the complete engineering invariants and agent workflow, see
+[AGENTS.md](AGENTS.md).
+
+## Repository Layout
+
+```text
+custom_components/logical_devices/
+├── __init__.py
+├── config_flow.py
+├── const.py
+├── manager.py
+├── manifest.json
+├── models.py
+├── strings.json
+└── translations/
+tests/
+.vscode/
+AGENTS.md
+flake.nix
+pyproject.toml
+uv.lock
+```
+
+## Contributing
+
+Bug reports, design discussions, and focused contributions are welcome through the
+[Forgejo issue tracker](https://forgejo.goldenranch.app/sarah/logical_devices/issues).
+
+Before submitting a change:
+
+1. Preserve the central ownership model: logical devices own proxies; proxies only
+   reference backing entities.
+2. Keep changes incremental and independently testable.
+3. Add or update tests for lifecycle behavior.
+4. Keep Python fully annotated and strict-mypy clean.
+5. Run the complete verification suite.
+6. Update documentation and UI translations when behavior changes.
+
+Please open an issue before making a change that introduces a new proxy platform,
+changes the persistence schema, alters the singleton config-entry model, or expands
+the MVP scope.
+
+## Security and Data Handling
+
+Logical Devices is local and self-contained. It does not require a cloud service and
+is not intended to transmit Home Assistant state outside the Home Assistant instance.
+
+Security issues should not be posted publicly until a private reporting process is
+documented. For now, contact the repository owner directly through the Forgejo
+instance.
+
+## License
+
+A license has not yet been selected. Until a license file is added, the source is
+publicly visible but no permission to copy, modify, or redistribute it is granted.
