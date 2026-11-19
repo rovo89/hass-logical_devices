@@ -4,8 +4,9 @@ Logical Devices is a Home Assistant custom integration for creating stable logic
 devices composed of proxy entities backed by existing Home Assistant entities.
 
 The project is under active development. The current milestone provides integration
-setup, persistent logical-device definitions, native UI management, and Home
-Assistant device-registry entries. Proxy entities are not implemented yet.
+setup, persistent logical-device and proxy definitions, native logical-device UI
+management, and Home Assistant device-registry entries. Live proxy entities are not
+implemented yet.
 
 ## Development
 

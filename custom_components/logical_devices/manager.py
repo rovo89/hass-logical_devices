@@ -9,7 +9,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN, MANUFACTURER, MODEL
-from .models import IntegrationData, LogicalDevice
+from .models import IntegrationData, LogicalDevice, ProxyDefinition, ProxyPlatform
 
 STORAGE_VERSION = 1
 
@@ -32,6 +32,11 @@ class LogicalDeviceManager:
     def logical_devices(self) -> tuple[LogicalDevice, ...]:
         """Return logical devices in stable storage order."""
         return self._data.logical_devices
+
+    @property
+    def proxies(self) -> tuple[ProxyDefinition, ...]:
+        """Return all proxy definitions in stable storage order."""
+        return self._data.proxies
 
     async def async_load(self) -> None:
         """Load definitions and reconcile their device registry entries."""
@@ -84,6 +89,11 @@ class LogicalDeviceManager:
                 for item in self._data.logical_devices
                 if item.id != logical_device_id
             ),
+            proxies=tuple(
+                proxy
+                for proxy in self._data.proxies
+                if proxy.logical_device_id != logical_device_id
+            ),
         )
         await self._async_save()
 
@@ -99,6 +109,75 @@ class LogicalDeviceManager:
             if logical_device.id == logical_device_id:
                 return logical_device
         raise KeyError(logical_device_id)
+
+    async def async_create_proxy(
+        self,
+        logical_device_id: str,
+        *,
+        name: str,
+        platform: ProxyPlatform,
+        backing_entity_id: str,
+        backing_entity_registry_id: str | None,
+    ) -> ProxyDefinition:
+        """Create a stable proxy definition."""
+        self.get(logical_device_id)
+        proxy = ProxyDefinition.from_dict(
+            ProxyDefinition(
+                id=uuid4().hex,
+                logical_device_id=logical_device_id,
+                name=name,
+                platform=platform,
+                backing_entity_id=backing_entity_id,
+                backing_entity_registry_id=backing_entity_registry_id,
+            ).as_dict()
+        )
+        self._data = replace(self._data, proxies=(*self._data.proxies, proxy))
+        await self._async_save()
+        return proxy
+
+    async def async_rebind_proxy(
+        self,
+        proxy_id: str,
+        *,
+        backing_entity_id: str,
+        backing_entity_registry_id: str | None,
+    ) -> ProxyDefinition:
+        """Change a proxy source while preserving the proxy identity."""
+        current = self.get_proxy(proxy_id)
+        updated = ProxyDefinition.from_dict(
+            replace(
+                current,
+                backing_entity_id=backing_entity_id,
+                backing_entity_registry_id=backing_entity_registry_id,
+            ).as_dict()
+        )
+        self._data = replace(
+            self._data,
+            proxies=tuple(
+                updated if proxy.id == proxy_id else proxy
+                for proxy in self._data.proxies
+            ),
+        )
+        await self._async_save()
+        return updated
+
+    async def async_delete_proxy(self, proxy_id: str) -> None:
+        """Delete a proxy definition."""
+        self.get_proxy(proxy_id)
+        self._data = replace(
+            self._data,
+            proxies=tuple(
+                proxy for proxy in self._data.proxies if proxy.id != proxy_id
+            ),
+        )
+        await self._async_save()
+
+    def get_proxy(self, proxy_id: str) -> ProxyDefinition:
+        """Return a proxy definition or raise KeyError."""
+        for proxy in self._data.proxies:
+            if proxy.id == proxy_id:
+                return proxy
+        raise KeyError(proxy_id)
 
     async def _async_save(self) -> None:
         """Persist all definitions atomically."""
