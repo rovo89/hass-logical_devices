@@ -320,14 +320,17 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
 
     def _device_selector(self) -> selector.SelectSelector:
         """Return a selector containing integration-owned logical devices."""
+        logical_devices = sorted(
+            self.config_entry.runtime_data.logical_devices,
+            key=lambda device: (device.name.casefold(), device.name, device.id),
+        )
         return selector.SelectSelector(
             selector.SelectSelectorConfig(
                 options=[
                     selector.SelectOptionDict(value=device.id, label=device.name)
-                    for device in self.config_entry.runtime_data.logical_devices
+                    for device in logical_devices
                 ],
                 mode=selector.SelectSelectorMode.DROPDOWN,
-                sort=True,
             )
         )
 

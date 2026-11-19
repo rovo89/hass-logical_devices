@@ -200,7 +200,7 @@ async def test_create_proxy_action_routes_to_native_form(tmp_path: Path) -> None
 
 
 async def test_create_proxy_sorts_logical_device_selector(tmp_path: Path) -> None:
-    """The logical-device dropdown requests native label sorting."""
+    """The logical-device dropdown starts with the first sorted device."""
     _, flow, manager, _ = _flow(tmp_path)
     manager.logical_devices = (
         LogicalDevice("device-z", "Zebra"),
@@ -213,7 +213,11 @@ async def test_create_proxy_sorts_logical_device_selector(tmp_path: Path) -> Non
         field for key, field in schema.schema.items() if key.schema == CONF_DEVICE_ID
     )
 
-    assert device_selector.config["sort"] is True
+    assert device_selector.config["options"] == [
+        {"value": "device-a", "label": "Alpaca"},
+        {"value": "device-z", "label": "Zebra"},
+    ]
+    assert device_selector.config["sort"] is False
 
 
 async def test_create_proxy_persists_registry_identity_and_reloads(
