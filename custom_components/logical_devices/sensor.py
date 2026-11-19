@@ -3,6 +3,7 @@
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.sensor import (
+    ATTR_OPTIONS,
     ATTR_STATE_CLASS,
     SensorDeviceClass,
     SensorEntity,
@@ -93,6 +94,18 @@ class LogicalDeviceSensor(SensorEntity):
         """Return the backing sensor's unit of measurement."""
         value = self._backing_attribute(ATTR_UNIT_OF_MEASUREMENT)
         return value if isinstance(value, str) else None
+
+    @property
+    def options(self) -> list[str] | None:
+        """Mirror valid options from an enum backing sensor."""
+        if self.device_class is not SensorDeviceClass.ENUM:
+            return None
+        value = self._backing_attribute(ATTR_OPTIONS)
+        if not isinstance(value, list) or not all(
+            isinstance(option, str) for option in value
+        ):
+            return None
+        return value.copy()
 
     @property
     def state_class(self) -> SensorStateClass | None:

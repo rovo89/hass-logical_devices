@@ -1,5 +1,6 @@
 """Integration tests using Home Assistant's real config-entry runtime."""
 
+from homeassistant.components.sensor import ATTR_OPTIONS
 from homeassistant.const import (
     ATTR_DEVICE_CLASS,
     ATTR_UNIT_OF_MEASUREMENT,
@@ -26,6 +27,7 @@ from custom_components.logical_devices.models import (
 CONFIG_ENTRY_ID = "runtime-test-entry"
 LOGICAL_DEVICE_ID = "water-pump"
 SENSOR_PROXY_ID = "voltage-proxy"
+ENUM_SENSOR_PROXY_ID = "charge-state-proxy"
 BINARY_SENSOR_PROXY_ID = "running-proxy"
 
 
@@ -272,3 +274,65 @@ async def test_binary_sensor_proxy_survives_real_config_entry_reload(
     assert resumed_state is not None
     assert resumed_state.state == STATE_ON
     assert len(proxy_state_changes) == 1
+
+
+async def test_enum_sensor_proxy_publishes_backing_options(
+    hass: HomeAssistant,
+) -> None:
+    """An enum proxy publishes the backing choices through the real runtime."""
+    persisted = IntegrationData(
+        logical_devices=(
+            LogicalDevice(id=LOGICAL_DEVICE_ID, name="Solar Charge Controllers"),
+        ),
+        proxies=(
+            ProxyDefinition(
+                id=ENUM_SENSOR_PROXY_ID,
+                logical_device_id=LOGICAL_DEVICE_ID,
+                name="State",
+                platform="sensor",
+                backing_entity_id="sensor.backing_charge_state",
+            ),
+        ),
+    )
+    store = Store[dict[str, list[dict[str, str | None]]]](
+        hass,
+        STORAGE_VERSION,
+        f"{DOMAIN}.{CONFIG_ENTRY_ID}",
+    )
+    await store.async_save(persisted.as_dict())
+
+    backing_options = ["bulk", "absorption", "float"]
+    hass.states.async_set(
+        "sensor.backing_charge_state",
+        "bulk",
+        {
+            ATTR_DEVICE_CLASS: "enum",
+            ATTR_OPTIONS: backing_options,
+        },
+    )
+    await hass.async_block_till_done()
+
+    entry = MockConfigEntry(
+        data={},
+        domain=DOMAIN,
+        source="user",
+        title="Logical Devices",
+        unique_id=DOMAIN,
+        entry_id=CONFIG_ENTRY_ID,
+    )
+    entry.add_to_hass(hass)
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    proxy_entity_id = er.async_get(hass).async_get_entity_id(
+        Platform.SENSOR,
+        DOMAIN,
+        ENUM_SENSOR_PROXY_ID,
+    )
+    assert proxy_entity_id is not None
+    proxy_state = hass.states.get(proxy_entity_id)
+    assert proxy_state is not None
+    assert proxy_state.state == "bulk"
+    assert proxy_state.attributes[ATTR_DEVICE_CLASS] == "enum"
+    assert proxy_state.attributes[ATTR_OPTIONS] == backing_options

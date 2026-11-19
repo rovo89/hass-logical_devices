@@ -4,7 +4,11 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 from unittest.mock import Mock, patch
 
-from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
+from homeassistant.components.sensor import (
+    ATTR_OPTIONS,
+    SensorDeviceClass,
+    SensorStateClass,
+)
 from homeassistant.const import STATE_UNAVAILABLE, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
@@ -165,6 +169,57 @@ async def test_sensor_ignores_missing_and_invalid_state_class(tmp_path: Path) ->
     await hass.async_block_till_done()
 
     assert entity.state_class is None
+
+
+async def test_sensor_mirrors_valid_enum_options(tmp_path: Path) -> None:
+    """An enum proxy exposes a copy of its backing sensor's valid options."""
+    hass = _hass(tmp_path)
+    backing_options = ["bulk", "absorption", "float"]
+    hass.states.async_set(
+        "sensor.source",
+        "bulk",
+        {
+            "device_class": "enum",
+            ATTR_OPTIONS: backing_options,
+        },
+    )
+    entity = LogicalDeviceSensor(hass, _definition())
+
+    await _add_entity(hass, entity)
+
+    assert entity.device_class is SensorDeviceClass.ENUM
+    assert entity.options == backing_options
+    assert entity.options is not backing_options
+
+
+async def test_sensor_ignores_invalid_or_non_enum_options(tmp_path: Path) -> None:
+    """Malformed options and options on non-enum sensors are not exposed."""
+    hass = _hass(tmp_path)
+    hass.states.async_set(
+        "sensor.source",
+        "bulk",
+        {
+            "device_class": "enum",
+            ATTR_OPTIONS: ["bulk", 1],
+        },
+    )
+    entity = LogicalDeviceSensor(hass, _definition())
+
+    await _add_entity(hass, entity)
+
+    assert entity.options is None
+
+    hass.states.async_set(
+        "sensor.source",
+        "21.5",
+        {
+            "device_class": "temperature",
+            ATTR_OPTIONS: ["21.5"],
+        },
+    )
+    await hass.async_block_till_done()
+
+    assert entity.options is None
 
 
 async def test_sensor_mirrors_effective_display_precision(tmp_path: Path) -> None:

@@ -188,8 +188,8 @@ Implemented:
 - Registry-aware backing entity resolution, rename tracking, state subscriptions,
   rebinding, and idempotent cleanup
 - Live sensor proxies with stable identities, logical-device association, mirrored
-  native value, unit, device class, state class, display precision, availability, and
-  unload cleanup
+  native value, unit, device class, enum options, state class, display precision,
+  availability, and unload cleanup
 - Live binary-sensor proxies with stable identities, logical-device association,
   mirrored state and device class, availability, and unload cleanup
 - Live switch proxies with stable identities, logical-device association, mirrored
@@ -204,8 +204,8 @@ Implemented:
 - Config-entry setup, failure cleanup, platform forwarding, unload, stored-device
   reconciliation, and reload identity tests
 - Official Home Assistant pytest harness with full persisted sensor and binary-sensor
-  setup, state-update, unavailable/missing-source, unload, reload, registry, identity,
-  and listener-resumption lifecycle coverage
+  setup, state-update, enum-option, unavailable/missing-source, unload, reload,
+  registry, identity, and listener-resumption lifecycle coverage
 - Privacy-preserving config-entry diagnostics for proxy and registry health
 - Reproducible Nix and Python development environment
 - Ruff, strict mypy, pytest, `nixd`, `nixfmt`, and shared VS Code tasks

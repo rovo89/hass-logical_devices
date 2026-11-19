@@ -95,8 +95,9 @@ Out of scope for the MVP:
 - Use event-driven state tracking rather than polling.
 - A proxy is unavailable when its backing entity is unavailable or missing. Never
   present a stale measurement as valid.
-- Sensors mirror native value, native unit, device class, state class, effective
-  display precision, availability, and only attributes appropriate for a sensor.
+- Sensors mirror native value, native unit, device class, enum options, state class,
+  effective display precision, availability, and only attributes appropriate for a
+  sensor.
 - Binary sensors mirror binary state, device class, and availability.
 - Switches mirror on/off state and delegate `turn_on` and `turn_off` to the backing
   switch.
@@ -157,8 +158,8 @@ Implemented:
   rebinding, and idempotent cleanup
 - Config-entry forwarding and unloading for all three initial proxy platforms
 - Live sensor proxies with stable identity, logical-device association, state and
-  unit, device-class, state-class, and display-precision mirroring, availability, and
-  subscription cleanup
+  unit, device-class, enum-option, state-class, and display-precision mirroring,
+  availability, and subscription cleanup
 - Live binary-sensor proxies with stable identity, logical-device association, state
   and device-class mirroring, availability, and subscription cleanup
 - Live switch proxies with stable identity, logical-device association, state and
@@ -173,8 +174,8 @@ Implemented:
 - Config-entry setup, failure cleanup, platform forwarding, unload, stored-device
   reconciliation, and reload identity tests
 - Official Home Assistant pytest harness with full persisted sensor and binary-sensor
-  setup, state-update, unavailable/missing-source, unload, reload, registry, identity,
-  and listener-resumption lifecycle coverage
+  setup, state-update, enum-option, unavailable/missing-source, unload, reload,
+  registry, identity, and listener-resumption lifecycle coverage
 - Privacy-preserving config-entry diagnostics for proxy and registry health
 - Python 3.14 Nix development shell and locked Python dependencies
 - Ruff, strict mypy, pytest, VS Code tasks, `nixd`, and `nixfmt`
