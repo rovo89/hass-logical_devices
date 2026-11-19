@@ -1,0 +1,155 @@
+"""Tests for live sensor proxy entities."""
+
+from typing import TYPE_CHECKING, cast
+from unittest.mock import Mock
+
+from homeassistant.components.sensor import SensorDeviceClass
+from homeassistant.const import STATE_UNAVAILABLE, Platform
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity import Entity
+
+from custom_components.logical_devices import PLATFORMS
+from custom_components.logical_devices.models import ProxyDefinition
+from custom_components.logical_devices.sensor import (
+    LogicalDeviceSensor,
+    async_setup_entry,
+)
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from homeassistant.helpers.entity_platform import AddEntitiesCallback
+
+    from custom_components.logical_devices import LogicalDevicesConfigEntry
+    from custom_components.logical_devices.manager import LogicalDeviceManager
+
+EXPECTED_UPDATE_COUNT = 2
+
+
+def _hass(tmp_path: Path) -> HomeAssistant:
+    """Create a minimal Home Assistant instance."""
+    return HomeAssistant(str(tmp_path))
+
+
+def _definition(**changes: str | None) -> ProxyDefinition:
+    """Create a sensor proxy definition."""
+    values: dict[str, str | None] = {
+        "id": "proxy-id",
+        "logical_device_id": "logical-device-id",
+        "name": "Temperature",
+        "platform": "sensor",
+        "backing_entity_id": "sensor.source",
+        "backing_entity_registry_id": None,
+    }
+    values.update(changes)
+    return ProxyDefinition.from_dict(values)
+
+
+async def _add_entity(hass: HomeAssistant, entity: LogicalDeviceSensor) -> Mock:
+    """Attach an entity enough to exercise its runtime lifecycle."""
+    entity.hass = hass
+    entity.entity_id = "sensor.temperature"
+    write_state = Mock()
+    object.__setattr__(entity, "async_write_ha_state", write_state)
+    await entity.async_added_to_hass()
+    return write_state
+
+
+async def test_setup_adds_only_persisted_sensor_proxies(tmp_path: Path) -> None:
+    """Platform setup creates entities only for sensor definitions."""
+    hass = _hass(tmp_path)
+    sensor_proxy = _definition()
+    switch_proxy = _definition(
+        id="switch-id",
+        platform="switch",
+        backing_entity_id="switch.source",
+    )
+    manager = cast(
+        "LogicalDeviceManager",
+        Mock(proxies=(sensor_proxy, switch_proxy)),
+    )
+    entry = cast("LogicalDevicesConfigEntry", Mock(runtime_data=manager))
+    added: list[Entity] = []
+    add_entities = Mock(side_effect=added.extend)
+
+    await async_setup_entry(
+        hass,
+        entry,
+        cast("AddEntitiesCallback", add_entities),
+    )
+
+    assert len(added) == 1
+    assert isinstance(added[0], LogicalDeviceSensor)
+    assert added[0].unique_id == "proxy-id"
+    assert added[0].device_info is not None
+    assert added[0].device_info["identifiers"] == {
+        ("logical_devices", "logical-device-id")
+    }
+
+
+async def test_sensor_mirrors_backing_state_and_metadata(tmp_path: Path) -> None:
+    """A live proxy mirrors state, availability, class, and unit."""
+    hass = _hass(tmp_path)
+    hass.states.async_set(
+        "sensor.source",
+        "21.5",
+        {"device_class": "temperature", "unit_of_measurement": "°C"},
+    )
+    entity = LogicalDeviceSensor(hass, _definition())
+
+    write_state = await _add_entity(hass, entity)
+
+    assert entity.available
+    assert entity.native_value == "21.5"
+    assert entity.device_class is SensorDeviceClass.TEMPERATURE
+    assert entity.native_unit_of_measurement == "°C"
+    write_state.assert_called_once_with()
+
+    hass.states.async_set(
+        "sensor.source",
+        "22.0",
+        {"device_class": "temperature", "unit_of_measurement": "°C"},
+    )
+    await hass.async_block_till_done()
+
+    assert entity.native_value == "22.0"
+    assert write_state.call_count == EXPECTED_UPDATE_COUNT
+
+
+async def test_sensor_is_unavailable_for_missing_or_unavailable_source(
+    tmp_path: Path,
+) -> None:
+    """Missing and explicitly unavailable sources make the proxy unavailable."""
+    hass = _hass(tmp_path)
+    entity = LogicalDeviceSensor(hass, _definition())
+
+    await _add_entity(hass, entity)
+
+    assert not entity.available
+    assert entity.native_value is None
+
+    hass.states.async_set("sensor.source", STATE_UNAVAILABLE)
+    await hass.async_block_till_done()
+
+    assert not entity.available
+    assert entity.native_value is None
+
+
+async def test_removal_stops_backing_updates(tmp_path: Path) -> None:
+    """Removing a proxy entity releases its backing subscriptions."""
+    hass = _hass(tmp_path)
+    hass.states.async_set("sensor.source", "initial")
+    entity = LogicalDeviceSensor(hass, _definition())
+    write_state = await _add_entity(hass, entity)
+
+    await entity.async_remove()
+    write_count = write_state.call_count
+    hass.states.async_set("sensor.source", "ignored")
+    await hass.async_block_till_done()
+
+    assert write_state.call_count == write_count
+
+
+def test_sensor_is_the_only_forwarded_platform() -> None:
+    """The runtime milestone forwards only the implemented sensor platform."""
+    assert PLATFORMS == (Platform.SENSOR,)

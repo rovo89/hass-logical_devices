@@ -1,11 +1,14 @@
 """Logical Devices integration."""
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
 from .manager import LogicalDeviceManager
 
 type LogicalDevicesConfigEntry = ConfigEntry[LogicalDeviceManager]
+
+PLATFORMS: tuple[Platform, ...] = (Platform.SENSOR,)
 
 
 async def async_setup_entry(
@@ -15,6 +18,7 @@ async def async_setup_entry(
     manager = LogicalDeviceManager(hass, entry.entry_id)
     await manager.async_load()
     entry.runtime_data = manager
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
 
@@ -22,4 +26,4 @@ async def async_unload_entry(
     hass: HomeAssistant, entry: LogicalDevicesConfigEntry
 ) -> bool:
     """Unload Logical Devices."""
-    return True
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

@@ -151,21 +151,24 @@ Implemented:
 - Cascading removal of proxy definitions when a logical device is deleted
 - Registry-aware backing entity resolution, rename tracking, state subscriptions,
   rebinding, and idempotent cleanup
+- Config-entry sensor platform forwarding and unloading
+- Live sensor proxies with stable identity, logical-device association, state and
+  metadata mirroring, availability, and subscription cleanup
 - Python 3.14 Nix development shell and locked Python dependencies
 - Ruff, strict mypy, pytest, VS Code tasks, `nixd`, and `nixfmt`
 
 Not yet implemented:
 
-- Runtime proxy entities or platform modules
+- Binary-sensor and switch proxy entities
 - Proxy CRUD in the options flow
-- Entity-registry cleanup for live proxies
+- Dynamic entity-registry cleanup for live proxy deletion
 - Backing-device label manager
 - Broad manager/config-flow/platform lifecycle tests
 - HACS metadata and release documentation
 
-The next intended milestone is a live sensor proxy entity built on the backing entity
-resolver. Keep it incremental: prove one platform's runtime lifecycle before
-implementing binary sensors and switches.
+The next intended milestone is a live binary-sensor proxy using the proven sensor
+runtime lifecycle. Keep it incremental: do not combine binary sensors, switches, and
+proxy-management UI in one change.
 
 ## Repository Layout
 
@@ -177,6 +180,7 @@ custom_components/logical_devices/
   const.py          Integration constants
   manager.py        Logical-device and proxy-definition lifecycle
   models.py         Strict persistent models and validation
+  sensor.py         Live sensor proxy platform
   manifest.json     Home Assistant integration manifest
   strings.json      Source UI strings
   translations/     Localized UI strings
