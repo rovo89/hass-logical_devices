@@ -8,10 +8,10 @@ Repository: <https://forgejo.goldenranch.app/sarah/hass-logical_devices>
 
 > [!WARNING]
 > Logical Devices is in early development. The storage model and logical-device
-> management foundation plus live sensor and binary-sensor proxies exist, but proxy
-> management and switch proxies are not implemented yet. Do not install this
-> repository on a production Home Assistant instance unless you are prepared to test
-> incomplete software and recover from breaking changes.
+> management foundation plus all three initial proxy platforms exist, but proxy
+> management is not implemented yet. Do not install this repository on a production
+> Home Assistant instance unless you are prepared to test incomplete software and
+> recover from breaking changes.
 
 ## Why Logical Devices?
 
@@ -187,12 +187,13 @@ Implemented:
   state and metadata, availability, and unload cleanup
 - Live binary-sensor proxies with stable identities, logical-device association,
   mirrored state and device class, availability, and unload cleanup
+- Live switch proxies with stable identities, logical-device association, mirrored
+  state and availability, command forwarding, and unload cleanup
 - Reproducible Nix and Python development environment
 - Ruff, strict mypy, pytest, `nixd`, `nixfmt`, and shared VS Code tasks
 
 In progress or not yet implemented:
 
-- Live switch proxy entities
 - Proxy management forms
 - Dynamic runtime entity cleanup and registry reconciliation
 - Backing-device label reconciliation

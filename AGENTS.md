@@ -151,26 +151,27 @@ Implemented:
 - Cascading removal of proxy definitions when a logical device is deleted
 - Registry-aware backing entity resolution, rename tracking, state subscriptions,
   rebinding, and idempotent cleanup
-- Config-entry sensor and binary-sensor platform forwarding and unloading
+- Config-entry forwarding and unloading for all three initial proxy platforms
 - Live sensor proxies with stable identity, logical-device association, state and
   metadata mirroring, availability, and subscription cleanup
 - Live binary-sensor proxies with stable identity, logical-device association, state
   and device-class mirroring, availability, and subscription cleanup
+- Live switch proxies with stable identity, logical-device association, state and
+  availability mirroring, registry-aware command forwarding, and cleanup
 - Python 3.14 Nix development shell and locked Python dependencies
 - Ruff, strict mypy, pytest, VS Code tasks, `nixd`, and `nixfmt`
 
 Not yet implemented:
 
-- Switch proxy entities
 - Proxy CRUD in the options flow
 - Dynamic entity-registry cleanup for live proxy deletion
 - Backing-device label manager
 - Broad manager/config-flow/platform lifecycle tests
 - HACS metadata and release documentation
 
-The next intended milestone is a live switch proxy using the proven read-only proxy
-runtime lifecycle plus command forwarding. Keep it incremental: do not combine
-switches and proxy-management UI in one change.
+The next intended milestone is proxy creation in the options flow. Keep it
+incremental: do not combine create, rebind, rename, and delete management in one
+change.
 
 ## Repository Layout
 
@@ -184,6 +185,7 @@ custom_components/logical_devices/
   manager.py        Logical-device and proxy-definition lifecycle
   models.py         Strict persistent models and validation
   sensor.py         Live sensor proxy platform
+  switch.py         Live switch proxy platform and command forwarding
   manifest.json     Home Assistant integration manifest
   strings.json      Source UI strings
   translations/     Localized UI strings

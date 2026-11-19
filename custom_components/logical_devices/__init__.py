@@ -8,7 +8,11 @@ from .manager import LogicalDeviceManager
 
 type LogicalDevicesConfigEntry = ConfigEntry[LogicalDeviceManager]
 
-PLATFORMS: tuple[Platform, ...] = (Platform.BINARY_SENSOR, Platform.SENSOR)
+PLATFORMS: tuple[Platform, ...] = (
+    Platform.BINARY_SENSOR,
+    Platform.SENSOR,
+    Platform.SWITCH,
+)
 
 
 async def async_setup_entry(

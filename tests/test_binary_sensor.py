@@ -181,5 +181,9 @@ async def test_removal_stops_backing_updates(tmp_path: Path) -> None:
 
 
 def test_binary_sensor_and_sensor_are_forwarded_platforms() -> None:
-    """Config entry setup forwards both implemented proxy platforms."""
-    assert PLATFORMS == (Platform.BINARY_SENSOR, Platform.SENSOR)
+    """Config entry setup forwards all implemented proxy platforms."""
+    assert PLATFORMS == (
+        Platform.BINARY_SENSOR,
+        Platform.SENSOR,
+        Platform.SWITCH,
+    )
