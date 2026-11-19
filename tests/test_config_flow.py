@@ -54,8 +54,10 @@ class FakeManager:
 
     def __init__(self) -> None:
         """Initialize a manager containing one logical device."""
-        self.logical_devices = (LogicalDevice("device-id", "Pump"),)
-        self.proxies = (
+        self.logical_devices: tuple[LogicalDevice, ...] = (
+            LogicalDevice("device-id", "Pump"),
+        )
+        self.proxies: tuple[ProxyDefinition, ...] = (
             ProxyDefinition(
                 id="proxy-id",
                 logical_device_id="device-id",
@@ -72,8 +74,9 @@ class FakeManager:
 
     def get(self, logical_device_id: str) -> LogicalDevice:
         """Return the configured logical device."""
-        if logical_device_id == self.logical_devices[0].id:
-            return self.logical_devices[0]
+        for logical_device in self.logical_devices:
+            if logical_device_id == logical_device.id:
+                return logical_device
         raise KeyError(logical_device_id)
 
     async def async_create_proxy(
@@ -102,8 +105,9 @@ class FakeManager:
 
     def get_proxy(self, proxy_id: str) -> ProxyDefinition:
         """Return the configured proxy."""
-        if proxy_id == self.proxies[0].id:
-            return self.proxies[0]
+        for proxy in self.proxies:
+            if proxy_id == proxy.id:
+                return proxy
         raise KeyError(proxy_id)
 
     async def async_rebind_proxy(
@@ -296,6 +300,61 @@ async def test_rebind_proxy_uses_two_steps_and_persists_registry_identity(
         }
     ]
     assert config_entries.reloads == ["config-entry-id"]
+
+
+async def test_rebind_proxy_sorts_by_device_then_entity(tmp_path: Path) -> None:
+    """The proxy dropdown groups devices and sorts entities within each group."""
+    _, flow, manager, _ = _flow(tmp_path)
+    manager.logical_devices = (
+        LogicalDevice("water", "Water Pump"),
+        LogicalDevice("battery", "Battery Bank"),
+    )
+    manager.proxies = (
+        ProxyDefinition(
+            "water-voltage",
+            "water",
+            "Voltage",
+            "sensor",
+            "sensor.water_voltage",
+        ),
+        ProxyDefinition(
+            "battery-temperature",
+            "battery",
+            "Temperature",
+            "sensor",
+            "sensor.battery_temperature",
+        ),
+        ProxyDefinition(
+            "water-current",
+            "water",
+            "Current",
+            "sensor",
+            "sensor.water_current",
+        ),
+        ProxyDefinition(
+            "battery-charge",
+            "battery",
+            "Charge",
+            "sensor",
+            "sensor.battery_charge",
+        ),
+    )
+
+    result = cast("dict[str, Any]", await flow.async_step_rebind_proxy())
+    schema = result["data_schema"]
+    proxy_selector = next(
+        field for key, field in schema.schema.items() if key.schema == CONF_PROXY_ID
+    )
+
+    assert proxy_selector.config["options"] == [
+        {"value": "battery-charge", "label": "Battery Bank / Charge"},
+        {
+            "value": "battery-temperature",
+            "label": "Battery Bank / Temperature",
+        },
+        {"value": "water-current", "label": "Water Pump / Current"},
+        {"value": "water-voltage", "label": "Water Pump / Voltage"},
+    ]
 
 
 @pytest.mark.parametrize(

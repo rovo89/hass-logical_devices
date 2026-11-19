@@ -334,17 +334,27 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
     def _proxy_selector(self) -> selector.SelectSelector:
         """Return a selector containing integration-owned proxies."""
         manager = self.config_entry.runtime_data
+        proxies_by_name = sorted(
+            (
+                (manager.get(proxy.logical_device_id).name, proxy)
+                for proxy in manager.proxies
+            ),
+            key=lambda item: (
+                item[0].casefold(),
+                item[1].name.casefold(),
+                item[0],
+                item[1].name,
+                item[1].id,
+            ),
+        )
         return selector.SelectSelector(
             selector.SelectSelectorConfig(
                 options=[
                     selector.SelectOptionDict(
                         value=proxy.id,
-                        label=(
-                            f"{manager.get(proxy.logical_device_id).name}"
-                            f" / {proxy.name}"
-                        ),
+                        label=f"{device_name} / {proxy.name}",
                     )
-                    for proxy in manager.proxies
+                    for device_name, proxy in proxies_by_name
                 ],
                 mode=selector.SelectSelectorMode.DROPDOWN,
             )
