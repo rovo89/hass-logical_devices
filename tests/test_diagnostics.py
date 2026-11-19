@@ -79,7 +79,6 @@ async def test_healthy_diagnostics_are_structural_and_redacted(tmp_path: Path) -
     proxy = ProxyDefinition(
         id="private-proxy-id",
         logical_device_id=device.id,
-        name="Private voltage",
         platform="sensor",
         backing_entity_id="sensor.private_voltage",
         backing_entity_registry_id="private-backing-registry-id",
@@ -149,7 +148,6 @@ async def test_diagnostics_report_registry_and_definition_problems(
     proxy = ProxyDefinition(
         id="proxy-id",
         logical_device_id="missing-device-id",
-        name="Broken",
         platform="sensor",
         backing_entity_id="switch.wrong_domain",
         backing_entity_registry_id="missing-registry-id",
@@ -184,7 +182,6 @@ async def test_entity_id_only_unavailable_backing_is_reported(tmp_path: Path) ->
     proxy = ProxyDefinition(
         id="proxy-id",
         logical_device_id=device.id,
-        name="Source",
         platform="sensor",
         backing_entity_id="sensor.source",
     )

@@ -18,7 +18,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .backing_entity import BackingEntityResolver
-from .const import DOMAIN
+from .const import DOMAIN, PROXY_ENTITY_NAME
 
 if TYPE_CHECKING:
     from . import LogicalDevicesConfigEntry
@@ -46,7 +46,7 @@ class LogicalDeviceSwitch(SwitchEntity):
 
     def __init__(self, hass: HomeAssistant, definition: ProxyDefinition) -> None:
         """Initialize a logical-device switch."""
-        self._attr_name = definition.name
+        self._attr_name = PROXY_ENTITY_NAME
         self._attr_unique_id = definition.id
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, definition.logical_device_id)}

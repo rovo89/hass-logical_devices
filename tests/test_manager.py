@@ -130,6 +130,31 @@ class FakeEntityRegistry:
         self.removed.append(entity_id)
 
 
+@dataclass
+class FakeProxyRegistryEntry:
+    """Minimal proxy registry entry with a native display name."""
+
+    entity_name: str
+
+
+class FakeProxyNameRegistry:
+    """Resolve one proxy's native entity-registry name."""
+
+    def async_get_entity_id(
+        self, domain: str, platform: str, unique_id: str
+    ) -> str | None:
+        """Resolve the configured proxy identity."""
+        if (domain, platform, unique_id) == ("sensor", DOMAIN, "proxy-id"):
+            return "sensor.proxy"
+        return None
+
+    def async_get(self, entity_id: str) -> FakeProxyRegistryEntry | None:
+        """Return the configured proxy registry entry."""
+        if entity_id == "sensor.proxy":
+            return FakeProxyRegistryEntry("Native proxy name")
+        return None
+
+
 class FakeStore:
     """Capture manager persistence writes."""
 
@@ -162,7 +187,6 @@ def _proxy(
         {
             "id": proxy_id,
             "logical_device_id": logical_device_id,
-            "name": proxy_id,
             "platform": platform,
             "backing_entity_id": f"{platform}.source",
             "backing_entity_registry_id": None,
@@ -359,48 +383,8 @@ async def test_delete_empty_logical_device_does_not_reload_platforms(
     schedule_reload.assert_not_called()
 
 
-async def test_rename_proxy_changes_only_name_and_preserves_identity(
-    tmp_path: Path,
-) -> None:
-    """Renaming persists a new name without changing identity or backing source."""
-    hass = _hass(tmp_path)
-    manager = LogicalDeviceManager(hass, "config-entry-id")
-    logical_device = LogicalDevice("device-id")
-    original = _proxy("proxy-id", logical_device.id, "sensor")
-    store = FakeStore()
-    object.__setattr__(
-        manager,
-        "_data",
-        IntegrationData(
-            logical_devices=(logical_device,),
-            proxies=(original,),
-        ),
-    )
-    object.__setattr__(manager, "_store", store)
-
-    renamed = await manager.async_rename_proxy(
-        original.id,
-        name="Renamed proxy",
-    )
-
-    assert renamed.name == "Renamed proxy"
-    assert renamed.id == original.id
-    assert renamed.logical_device_id == original.logical_device_id
-    assert renamed.platform == original.platform
-    assert renamed.backing_entity_id == original.backing_entity_id
-    assert renamed.backing_entity_registry_id == original.backing_entity_registry_id
-    assert manager.proxies == (renamed,)
-    assert (
-        store.saved[-1]
-        == IntegrationData(
-            logical_devices=(logical_device,),
-            proxies=(renamed,),
-        ).as_dict()
-    )
-
-
 async def test_rebind_proxy_changes_only_backing_reference(tmp_path: Path) -> None:
-    """Rebinding preserves proxy identity, name, platform, and device assignment."""
+    """Rebinding preserves proxy identity, platform, and device assignment."""
     hass = _hass(tmp_path)
     manager = LogicalDeviceManager(hass, "config-entry-id")
     logical_device = LogicalDevice("device-id")
@@ -426,7 +410,6 @@ async def test_rebind_proxy_changes_only_backing_reference(tmp_path: Path) -> No
     assert rebound.backing_entity_registry_id == "new-registry-id"
     assert rebound.id == original.id
     assert rebound.logical_device_id == original.logical_device_id
-    assert rebound.name == original.name
     assert rebound.platform == original.platform
     assert manager.proxies == (rebound,)
     assert (
@@ -436,6 +419,22 @@ async def test_rebind_proxy_changes_only_backing_reference(tmp_path: Path) -> No
             proxies=(rebound,),
         ).as_dict()
     )
+
+
+async def test_get_proxy_name_uses_native_entity_registry(tmp_path: Path) -> None:
+    """Proxy presentation resolves from Home Assistant's entity registry."""
+    hass = _hass(tmp_path)
+    manager = LogicalDeviceManager(hass, "config-entry-id")
+    logical_device = LogicalDevice("device-id")
+    proxy = _proxy("proxy-id", logical_device.id, "sensor")
+    object.__setattr__(
+        manager,
+        "_data",
+        IntegrationData(logical_devices=(logical_device,), proxies=(proxy,)),
+    )
+
+    with patch.object(er, "async_get", return_value=FakeProxyNameRegistry()):
+        assert manager.get_proxy_name(proxy.id) == "Native proxy name"
 
 
 async def test_delete_proxy_cleans_up_registry_and_runtime(tmp_path: Path) -> None:

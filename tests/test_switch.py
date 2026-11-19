@@ -67,7 +67,6 @@ def _definition(**changes: str | None) -> ProxyDefinition:
     values: dict[str, str | None] = {
         "id": "switch-proxy-id",
         "logical_device_id": "logical-device-id",
-        "name": "Pump",
         "platform": "switch",
         "backing_entity_id": "switch.source",
         "backing_entity_registry_id": None,

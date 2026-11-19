@@ -9,7 +9,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
 
-from .const import DOMAIN, MANUFACTURER, MODEL
+from .const import DOMAIN, MANUFACTURER, MODEL, PROXY_ENTITY_NAME
 from .models import IntegrationData, LogicalDevice, ProxyDefinition, ProxyPlatform
 
 STORAGE_VERSION = 1
@@ -119,7 +119,6 @@ class LogicalDeviceManager:
         self,
         logical_device_id: str,
         *,
-        name: str,
         platform: ProxyPlatform,
         backing_entity_id: str,
         backing_entity_registry_id: str | None,
@@ -130,7 +129,6 @@ class LogicalDeviceManager:
             ProxyDefinition(
                 id=uuid4().hex,
                 logical_device_id=logical_device_id,
-                name=name,
                 platform=platform,
                 backing_entity_id=backing_entity_id,
                 backing_entity_registry_id=backing_entity_registry_id,
@@ -166,20 +164,6 @@ class LogicalDeviceManager:
         await self._async_save()
         return updated
 
-    async def async_rename_proxy(self, proxy_id: str, *, name: str) -> ProxyDefinition:
-        """Rename a proxy without changing its stable identity or source."""
-        current = self.get_proxy(proxy_id)
-        updated = replace(current, name=name)
-        self._data = replace(
-            self._data,
-            proxies=tuple(
-                updated if proxy.id == proxy_id else proxy
-                for proxy in self._data.proxies
-            ),
-        )
-        await self._async_save()
-        return updated
-
     async def async_delete_proxy(self, proxy_id: str) -> None:
         """Delete a persisted and live proxy while preserving its backing entity."""
         proxy = self.get_proxy(proxy_id)
@@ -204,6 +188,15 @@ class LogicalDeviceManager:
             if proxy.id == proxy_id:
                 return proxy
         raise KeyError(proxy_id)
+
+    def get_proxy_name(self, proxy_id: str) -> str:
+        """Return a proxy's Home Assistant registry display name."""
+        proxy = self.get_proxy(proxy_id)
+        registry = er.async_get(self._hass)
+        entity_id = registry.async_get_entity_id(proxy.platform, DOMAIN, proxy.id)
+        if entity_id is None or (entry := registry.async_get(entity_id)) is None:
+            return PROXY_ENTITY_NAME
+        return entry.entity_name or PROXY_ENTITY_NAME
 
     async def _async_save(self) -> None:
         """Persist all definitions atomically."""

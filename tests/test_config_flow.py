@@ -14,11 +14,9 @@ from custom_components.logical_devices.const import (
     ACTION_CREATE_PROXY,
     ACTION_DELETE_PROXY,
     ACTION_REBIND_PROXY,
-    ACTION_RENAME_PROXY,
     CONF_ACTION,
     CONF_BACKING_ENTITY_ID,
     CONF_DEVICE_ID,
-    CONF_NAME,
     CONF_PROXY_ID,
     DOMAIN,
 )
@@ -61,17 +59,16 @@ class FakeManager:
             ProxyDefinition(
                 id="proxy-id",
                 logical_device_id="device-id",
-                name="Temperature",
                 platform="sensor",
                 backing_entity_id="sensor.source",
                 backing_entity_registry_id="registry-id",
             ),
         )
+        self.proxy_names: dict[str, str] = {"proxy-id": "Temperature"}
         self.created: list[dict[str, Any]] = []
         self.logical_device_creations = 0
         self.deleted: list[str] = []
         self.rebound: list[dict[str, Any]] = []
-        self.renamed: list[tuple[str, str]] = []
 
     def get(self, logical_device_id: str) -> LogicalDevice:
         """Return the configured logical device."""
@@ -92,7 +89,6 @@ class FakeManager:
         self,
         logical_device_id: str,
         *,
-        name: str,
         platform: ProxyPlatform,
         backing_entity_id: str,
         backing_entity_registry_id: str | None,
@@ -101,16 +97,11 @@ class FakeManager:
         self.created.append(
             {
                 "logical_device_id": logical_device_id,
-                "name": name,
                 "platform": platform,
                 "backing_entity_id": backing_entity_id,
                 "backing_entity_registry_id": backing_entity_registry_id,
             }
         )
-
-    async def async_rename_proxy(self, proxy_id: str, *, name: str) -> None:
-        """Record a proxy rename request."""
-        self.renamed.append((proxy_id, name))
 
     def get_proxy(self, proxy_id: str) -> ProxyDefinition:
         """Return the configured proxy."""
@@ -118,6 +109,10 @@ class FakeManager:
             if proxy_id == proxy.id:
                 return proxy
         raise KeyError(proxy_id)
+
+    def get_proxy_name(self, proxy_id: str) -> str:
+        """Return the configured entity-registry display name."""
+        return self.proxy_names[proxy_id]
 
     async def async_rebind_proxy(
         self,
@@ -198,12 +193,10 @@ async def test_create_proxy_action_routes_to_native_form(tmp_path: Path) -> None
     assert schema(
         {
             CONF_DEVICE_ID: "device-id",
-            CONF_NAME: "Temperature",
             CONF_BACKING_ENTITY_ID: "sensor.source",
         }
     ) == {
         CONF_DEVICE_ID: "device-id",
-        CONF_NAME: "Temperature",
         CONF_BACKING_ENTITY_ID: "sensor.source",
     }
 
@@ -234,7 +227,6 @@ async def test_management_menu_omits_native_device_edits(tmp_path: Path) -> None
     assert {option["value"] for option in action_selector.config["options"]} == {
         "create",
         "create_proxy",
-        "rename_proxy",
         "rebind_proxy",
         "delete_proxy",
     }
@@ -273,7 +265,6 @@ async def test_create_proxy_persists_registry_identity_and_reloads(
         result = await flow.async_step_create_proxy(
             {
                 CONF_DEVICE_ID: "device-id",
-                CONF_NAME: "Temperature",
                 CONF_BACKING_ENTITY_ID: "sensor.source",
             }
         )
@@ -282,33 +273,11 @@ async def test_create_proxy_persists_registry_identity_and_reloads(
     assert manager.created == [
         {
             "logical_device_id": "device-id",
-            "name": "Temperature",
             "platform": "sensor",
             "backing_entity_id": "sensor.source",
             "backing_entity_registry_id": "registry-id",
         }
     ]
-    assert config_entries.reloads == ["config-entry-id"]
-
-
-async def test_rename_proxy_preserves_selection_and_reloads(tmp_path: Path) -> None:
-    """The rename form selects an existing proxy and schedules reconciliation."""
-    _, flow, manager, config_entries = _flow(tmp_path)
-
-    form = await flow.async_step_init({CONF_ACTION: ACTION_RENAME_PROXY})
-    form_data = cast("dict[str, Any]", form)
-    assert form_data["type"] == "form"
-    assert form_data["step_id"] == "rename_proxy"
-    assert form_data["data_schema"](
-        {CONF_PROXY_ID: "proxy-id", CONF_NAME: "Room temperature"}
-    ) == {CONF_PROXY_ID: "proxy-id", CONF_NAME: "Room temperature"}
-
-    result = await flow.async_step_rename_proxy(
-        {CONF_PROXY_ID: "proxy-id", CONF_NAME: "Room temperature"}
-    )
-
-    assert cast("dict[str, Any]", result)["type"] == "create_entry"
-    assert manager.renamed == [("proxy-id", "Room temperature")]
     assert config_entries.reloads == ["config-entry-id"]
 
 
@@ -358,34 +327,36 @@ async def test_rebind_proxy_sorts_by_device_then_entity(tmp_path: Path) -> None:
     manager.device_names = {"water": "Water Pump", "battery": "Battery Bank"}
     manager.proxies = (
         ProxyDefinition(
-            "water-voltage",
-            "water",
-            "Voltage",
-            "sensor",
-            "sensor.water_voltage",
+            id="water-voltage",
+            logical_device_id="water",
+            platform="sensor",
+            backing_entity_id="sensor.water_voltage",
         ),
         ProxyDefinition(
-            "battery-temperature",
-            "battery",
-            "Temperature",
-            "sensor",
-            "sensor.battery_temperature",
+            id="battery-temperature",
+            logical_device_id="battery",
+            platform="sensor",
+            backing_entity_id="sensor.battery_temperature",
         ),
         ProxyDefinition(
-            "water-current",
-            "water",
-            "Current",
-            "sensor",
-            "sensor.water_current",
+            id="water-current",
+            logical_device_id="water",
+            platform="sensor",
+            backing_entity_id="sensor.water_current",
         ),
         ProxyDefinition(
-            "battery-charge",
-            "battery",
-            "Charge",
-            "sensor",
-            "sensor.battery_charge",
+            id="battery-charge",
+            logical_device_id="battery",
+            platform="sensor",
+            backing_entity_id="sensor.battery_charge",
         ),
     )
+    manager.proxy_names = {
+        "water-voltage": "Voltage",
+        "battery-temperature": "Temperature",
+        "water-current": "Current",
+        "battery-charge": "Charge",
+    }
 
     result = cast("dict[str, Any]", await flow.async_step_rebind_proxy())
     schema = result["data_schema"]
@@ -477,7 +448,6 @@ async def test_create_proxy_rejects_invalid_backing_entities(
         result = await flow.async_step_create_proxy(
             {
                 CONF_DEVICE_ID: "device-id",
-                CONF_NAME: "Invalid",
                 CONF_BACKING_ENTITY_ID: backing_entity_id,
             }
         )

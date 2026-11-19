@@ -17,15 +17,7 @@
         "title": "Create proxy",
         "data": {
           "device_id": "Logical device",
-          "name": "Proxy name",
           "backing_entity_id": "Backing entity"
-        }
-      },
-      "rename_proxy": {
-        "title": "Rename proxy",
-        "data": {
-          "proxy_id": "Proxy",
-          "name": "New proxy name"
         }
       },
       "rebind_proxy": {

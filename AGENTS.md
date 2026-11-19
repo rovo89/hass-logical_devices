@@ -57,6 +57,8 @@ physical, software-defined, or virtual.
 - Logical-device and proxy identities are generated UUIDs.
 - Persist logical-device identity only; Home Assistant's device registry is
   authoritative for logical-device names and areas.
+- Home Assistant's entity registry is authoritative for proxy names. Do not persist
+  proxy display names in integration storage.
 - A proxy unique ID must not depend on its name, entity ID, backing entity, backing
   device, or logical-device display name.
 - Renaming or moving a logical device must preserve proxy identities.
@@ -133,7 +135,7 @@ Implemented:
 - Native logical-device create and delete flow, with Home Assistant's device registry
   authoritative for names and areas
 - Persistent proxy definitions with stable identities
-- Manager-level proxy create, lookup, rename, rebind, and delete operations
+- Manager-level proxy create, lookup, rebind, and delete operations
 - Cascading proxy-definition, live-entity, entity-registry, and device-registry
   cleanup when a logical device is deleted
 - Registry-aware backing entity resolution, rename tracking, state subscriptions,
@@ -148,7 +150,6 @@ Implemented:
   availability mirroring, registry-aware command forwarding, and cleanup
 - Native proxy-creation options flow with supported-domain filtering, registry
   identity capture, self-proxy rejection, and immediate runtime reload
-- Native identity-preserving proxy-rename options flow with immediate runtime reload
 - Native identity-preserving proxy source-rebinding flow with platform filtering,
   registry identity capture, source validation, and immediate runtime reload
 - Native proxy-deletion options flow with persistent, entity-registry, and runtime

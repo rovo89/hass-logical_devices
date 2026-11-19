@@ -16,7 +16,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.logical_devices.const import DOMAIN
+from custom_components.logical_devices.const import DOMAIN, PROXY_ENTITY_NAME
 from custom_components.logical_devices.manager import STORAGE_VERSION
 from custom_components.logical_devices.models import (
     IntegrationData,
@@ -95,7 +95,6 @@ async def test_sensor_proxy_survives_real_config_entry_reload(
             ProxyDefinition(
                 id=SENSOR_PROXY_ID,
                 logical_device_id=LOGICAL_DEVICE_ID,
-                name="Voltage",
                 platform="sensor",
                 backing_entity_id="sensor.backing_voltage",
             ),
@@ -136,7 +135,7 @@ async def test_sensor_proxy_survives_real_config_entry_reload(
         hass,
         platform=Platform.SENSOR,
         proxy_id=SENSOR_PROXY_ID,
-        original_name="Voltage",
+        original_name=PROXY_ENTITY_NAME,
         config_entry_id=entry.entry_id,
     )
 
@@ -191,7 +190,6 @@ async def test_binary_sensor_proxy_survives_real_config_entry_reload(
             ProxyDefinition(
                 id=BINARY_SENSOR_PROXY_ID,
                 logical_device_id=LOGICAL_DEVICE_ID,
-                name="Running",
                 platform="binary_sensor",
                 backing_entity_id="binary_sensor.backing_running",
             ),
@@ -225,7 +223,7 @@ async def test_binary_sensor_proxy_survives_real_config_entry_reload(
         hass,
         platform=Platform.BINARY_SENSOR,
         proxy_id=BINARY_SENSOR_PROXY_ID,
-        original_name="Running",
+        original_name=PROXY_ENTITY_NAME,
         config_entry_id=entry.entry_id,
     )
 
@@ -301,7 +299,6 @@ async def test_enum_sensor_proxy_publishes_backing_options(
             ProxyDefinition(
                 id=ENUM_SENSOR_PROXY_ID,
                 logical_device_id=LOGICAL_DEVICE_ID,
-                name="State",
                 platform="sensor",
                 backing_entity_id="sensor.backing_charge_state",
             ),

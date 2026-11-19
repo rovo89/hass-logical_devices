@@ -195,7 +195,8 @@ The MVP will provide:
 
 - UI-based logical-device creation and deletion, with native Home Assistant device
   editing for names and areas
-- UI-based proxy creation, rename, source rebinding, and deletion
+- UI-based proxy creation, source rebinding, and deletion, with native Home Assistant
+  entity editing for names
 - Stable logical-device and proxy identities across restarts and renames
 - Runtime changes without requiring a Home Assistant restart
 - Event-driven state synchronization
@@ -226,7 +227,7 @@ Implemented:
 - Native logical-device create and delete flow, with Home Assistant's device registry
   authoritative for names and areas
 - Stable persistent proxy definitions
-- Manager-level proxy create, lookup, rename, rebind, and delete operations
+- Manager-level proxy create, lookup, rebind, and delete operations
 - Cascading proxy-definition, live-entity, and entity-registry cleanup with
   logical-device deletion
 - Registry-aware backing entity resolution, rename tracking, state subscriptions,
@@ -240,7 +241,6 @@ Implemented:
   state and availability, command forwarding, and unload cleanup
 - Native proxy-creation form with supported-domain filtering, backing-registry
   identity capture, self-proxy rejection, and immediate runtime reload
-- Native identity-preserving proxy-rename form with immediate runtime reconciliation
 - Native identity-preserving proxy source-rebinding flow with platform filtering,
   registry identity capture, source validation, and immediate runtime reconciliation
 - Native proxy-deletion form with persistent, entity-registry, and live-runtime

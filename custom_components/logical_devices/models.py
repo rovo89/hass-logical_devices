@@ -41,7 +41,6 @@ class ProxyDefinition:
 
     id: str
     logical_device_id: str
-    name: str
     platform: ProxyPlatform
     backing_entity_id: str
     backing_entity_registry_id: str | None = None
@@ -51,7 +50,6 @@ class ProxyDefinition:
         return {
             "id": self.id,
             "logical_device_id": self.logical_device_id,
-            "name": self.name,
             "platform": self.platform,
             "backing_entity_id": self.backing_entity_id,
             "backing_entity_registry_id": self.backing_entity_registry_id,
@@ -65,7 +63,6 @@ class ProxyDefinition:
         raw: dict[Any, Any] = value
         proxy_id = raw.get("id")
         logical_device_id = raw.get("logical_device_id")
-        name = raw.get("name")
         platform = raw.get("platform")
         backing_entity_id = raw.get("backing_entity_id")
         backing_registry_id = raw.get("backing_entity_registry_id")
@@ -75,8 +72,6 @@ class ProxyDefinition:
             raise InvalidStoredDataError(
                 "proxy logical_device_id must be a non-empty string"
             )
-        if not isinstance(name, str) or not name:
-            raise InvalidStoredDataError("proxy name must be a non-empty string")
         if platform not in SUPPORTED_PROXY_PLATFORMS:
             raise InvalidStoredDataError("proxy platform is not supported")
         if not isinstance(backing_entity_id, str) or "." not in backing_entity_id:
@@ -92,7 +87,6 @@ class ProxyDefinition:
         return cls(
             id=proxy_id,
             logical_device_id=logical_device_id,
-            name=name,
             platform=platform,
             backing_entity_id=backing_entity_id,
             backing_entity_registry_id=backing_registry_id,

@@ -14,11 +14,9 @@ from .const import (
     ACTION_CREATE_PROXY,
     ACTION_DELETE_PROXY,
     ACTION_REBIND_PROXY,
-    ACTION_RENAME_PROXY,
     CONF_ACTION,
     CONF_BACKING_ENTITY_ID,
     CONF_DEVICE_ID,
-    CONF_NAME,
     CONF_PROXY_ID,
     DOMAIN,
     INTEGRATION_NAME,
@@ -74,14 +72,12 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
                 ACTION_CREATE_PROXY: "Create proxy",
             }
         if manager.proxies:
-            actions[ACTION_RENAME_PROXY] = "Rename proxy"
             actions[ACTION_REBIND_PROXY] = "Change proxy source"
             actions[ACTION_DELETE_PROXY] = "Delete proxy"
         if user_input is not None:
             step = {
                 ACTION_CREATE: self.async_step_create,
                 ACTION_CREATE_PROXY: self.async_step_create_proxy,
-                ACTION_RENAME_PROXY: self.async_step_rename_proxy,
                 ACTION_REBIND_PROXY: self.async_step_rebind_proxy,
                 ACTION_DELETE_PROXY: self.async_step_delete_proxy,
             }.get(user_input[CONF_ACTION])
@@ -126,7 +122,6 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
             else:
                 await self.config_entry.runtime_data.async_create_proxy(
                     user_input[CONF_DEVICE_ID],
-                    name=user_input[CONF_NAME],
                     platform=platform,
                     backing_entity_id=backing_entity_id,
                     backing_entity_registry_id=(
@@ -142,7 +137,6 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
             data_schema=probatio.Schema(
                 {
                     probatio.Required(CONF_DEVICE_ID): self._device_selector(),
-                    probatio.Required(CONF_NAME): selector.TextSelector(),
                     probatio.Required(CONF_BACKING_ENTITY_ID): selector.EntitySelector(
                         selector.EntitySelectorConfig(
                             domain=list(SUPPORTED_PROXY_DOMAINS)
@@ -159,27 +153,6 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
         """Create an unassigned logical device with a generic native name."""
         await self.config_entry.runtime_data.async_create()
         return self.async_create_entry(data={})
-
-    async def async_step_rename_proxy(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Rename a proxy while preserving its identity and backing source."""
-        if user_input is not None:
-            await self.config_entry.runtime_data.async_rename_proxy(
-                user_input[CONF_PROXY_ID],
-                name=user_input[CONF_NAME],
-            )
-            self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
-            return self.async_create_entry(data={})
-        return self.async_show_form(
-            step_id="rename_proxy",
-            data_schema=probatio.Schema(
-                {
-                    probatio.Required(CONF_PROXY_ID): self._proxy_selector(),
-                    probatio.Required(CONF_NAME): selector.TextSelector(),
-                }
-            ),
-        )
 
     async def async_step_rebind_proxy(
         self, user_input: dict[str, Any] | None = None
@@ -287,6 +260,9 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
         """Return a selector containing integration-owned proxies."""
         manager = self.config_entry.runtime_data
         device_names = self._logical_device_names()
+        proxy_names = {
+            proxy.id: manager.get_proxy_name(proxy.id) for proxy in manager.proxies
+        }
         proxies_by_name = sorted(
             (
                 (device_names[proxy.logical_device_id], proxy)
@@ -294,9 +270,9 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
             ),
             key=lambda item: (
                 item[0].casefold(),
-                item[1].name.casefold(),
+                proxy_names[item[1].id].casefold(),
                 item[0],
-                item[1].name,
+                proxy_names[item[1].id],
                 item[1].id,
             ),
         )
@@ -305,7 +281,7 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
                 options=[
                     selector.SelectOptionDict(
                         value=proxy.id,
-                        label=f"{device_name} / {proxy.name}",
+                        label=f"{device_name} / {proxy_names[proxy.id]}",
                     )
                     for device_name, proxy in proxies_by_name
                 ],

@@ -18,7 +18,6 @@ def test_storage_round_trip() -> None:
             ProxyDefinition(
                 id="stable-proxy-id",
                 logical_device_id="stable-id",
-                name="Pump Relay",
                 platform="switch",
                 backing_entity_id="switch.sonoff_relay",
                 backing_entity_registry_id="registry-id",
@@ -48,7 +47,6 @@ def test_storage_round_trip() -> None:
                 {
                     "id": "proxy",
                     "logical_device_id": "missing-device",
-                    "name": "Relay",
                     "platform": "switch",
                     "backing_entity_id": "switch.relay",
                 }
