@@ -233,6 +233,14 @@ nix flake check path:.
 Use `uv run ruff format .` to format Python. Use `nixfmt flake.nix` to format the
 flake. The default VS Code build task runs non-mutating project checks.
 
+For dogfooding, `nix run path:.#deploy-barbie` synchronizes only
+`custom_components/logical_devices/` to Barbie. The target defaults to
+`barbie:/var/lib/home-assistant/custom_components/logical_devices/` and can be
+overridden with `LOGICAL_DEVICES_DEPLOY_TARGET`, but must still end in the
+integration-specific directory. The command uses scoped `rsync --delete-delay`; use
+`-- --dry-run` when previewing changes. Barbie's configuration root is protected, so
+the remote rsync process runs through `sudo`.
+
 The project currently targets Home Assistant 2026.11.2 and Python 3.14. Before
 changing Home Assistant versions or using uncertain APIs, verify them against the
 installed Home Assistant source and current official developer documentation. Prefer

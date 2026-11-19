@@ -267,6 +267,38 @@ direnv allow
 uv sync
 ```
 
+### Deploy to Barbie for Dogfooding
+
+From the repository root, synchronize the custom component to the Home Assistant
+configuration on `barbie`:
+
+```bash
+nix run path:.#deploy-barbie
+```
+
+The default destination is
+`barbie:/var/lib/home-assistant/custom_components/logical_devices/`. Override it if
+Barbie's Home Assistant configuration moves to a different path:
+
+```bash
+LOGICAL_DEVICES_DEPLOY_TARGET='barbie:/alternate/config/custom_components/logical_devices/' \
+  nix run path:.#deploy-barbie
+```
+
+The command refuses destinations outside a path ending in
+`custom_components/logical_devices/`. It uses `rsync --delete-delay`, so files removed
+locally are also removed from that specific remote integration directory. Preview a
+deployment without changing Barbie with:
+
+```bash
+nix run path:.#deploy-barbie -- --dry-run
+```
+
+Because `/var/lib/home-assistant` is root-owned, the command runs the remote rsync
+process through `sudo`; the SSH account used for `barbie` must be allowed to do so.
+After deploying, reload or restart the integration in Home Assistant as appropriate.
+VS Code users can run the equivalent **Deploy: Barbie** task.
+
 ### Run the Checks
 
 ```bash

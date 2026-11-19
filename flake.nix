@@ -11,8 +11,57 @@
         "aarch64-linux"
       ];
       forAllSystems = nixpkgs.lib.genAttrs supportedSystems;
+      deployBarbieFor =
+        system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+        in
+        pkgs.writeShellApplication {
+          name = "deploy-barbie";
+          runtimeInputs = [
+            pkgs.openssh
+            pkgs.rsync
+          ];
+          text = ''
+            source_dir="custom_components/logical_devices/"
+            target="''${LOGICAL_DEVICES_DEPLOY_TARGET:-barbie:/var/lib/home-assistant/custom_components/logical_devices/}"
+
+            if [[ ! -d "$source_dir" ]]; then
+              echo "Run deploy-barbie from the repository root." >&2
+              exit 1
+            fi
+
+            case "$target" in
+              *:*/custom_components/logical_devices/) ;;
+              *)
+                echo "Refusing target outside custom_components/logical_devices/: $target" >&2
+                exit 1
+                ;;
+            esac
+
+            rsync \
+              --archive \
+              --compress \
+              --delete-delay \
+              --exclude="*.py[co]" \
+              --exclude="__pycache__/" \
+              --itemize-changes \
+              --rsync-path="sudo rsync" \
+              "$@" \
+              "$source_dir" \
+              "$target"
+          '';
+        };
     in
     {
+      apps = forAllSystems (system: {
+        deploy-barbie = {
+          type = "app";
+          program = "${deployBarbieFor system}/bin/deploy-barbie";
+          meta.description = "Deploy Logical Devices to Barbie with rsync";
+        };
+      });
+
       devShells = forAllSystems (
         system:
         let
@@ -21,6 +70,7 @@
         {
           default = pkgs.mkShell {
             packages = with pkgs; [
+              (deployBarbieFor system)
               git
               mypy
               nixd
