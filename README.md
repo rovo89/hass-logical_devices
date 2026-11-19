@@ -9,9 +9,10 @@ Repository: <https://forgejo.goldenranch.app/sarah/hass-logical_devices>
 > [!WARNING]
 > Logical Devices is in early development. The storage model and logical-device
 > management foundation, all three initial proxy platforms, and proxy CRUD exist,
-> but backing-device labeling and release packaging are not implemented yet. Do not
-> install this repository on a production Home Assistant instance unless you are
-> prepared to test incomplete software and recover from breaking changes.
+> but backing-device labeling and public distribution are intentionally deferred
+> during dogfooding. Do not install this repository on a production Home Assistant
+> instance unless you are prepared to test incomplete software and recover from
+> breaking changes.
 
 ## Why Logical Devices?
 
@@ -210,15 +211,18 @@ Deferred or not yet implemented:
 
 - Backing-device label reconciliation (deferred)
 - Broad end-to-end tests using a fully initialized Home Assistant runtime
-- HACS packaging and release artifacts
+- Release packaging and marketplace distribution (deferred during dogfooding)
 
 See the [issue tracker](https://forgejo.goldenranch.app/sarah/hass-logical_devices/issues)
-for active work and planned milestones.
+for active work and dogfooding findings.
 
 ## Installation
 
-There is no supported end-user release yet. HACS installation instructions will be
-added after the MVP reaches a testable release.
+There is no supported end-user release yet. Public release packaging and marketplace
+distribution are deferred while the integration is dogfooded. HACS currently
+[requires a public GitHub repository](https://www.hacs.xyz/docs/faq/other_git_providers/),
+so supporting it would also require an explicit decision to maintain a GitHub mirror
+of this canonical Forgejo repository.
 
 For development testing, clone the repository and link or copy
 `custom_components/logical_devices` into the Home Assistant configuration directory:
@@ -232,7 +236,7 @@ Restart Home Assistant after initially installing the custom integration, then a
 
 The current integration supports logical-device and proxy CRUD through its Configure
 dialog and exposes live sensor, binary-sensor, and switch proxies. Backing-device
-labeling and supported release packaging remain incomplete.
+labeling and supported release packaging remain deferred.
 
 ## Development
 
@@ -334,6 +338,7 @@ Config entry
 │   └── Proxy-definition lifecycle
 ├── Sensor, binary-sensor, and switch platforms
 │   └── Backing entity resolver
+├── Privacy-preserving config-entry diagnostics
 └── Backing-device label reconciler        (deferred)
 ```
 

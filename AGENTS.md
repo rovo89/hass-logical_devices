@@ -5,9 +5,11 @@ in this repository. Read it before changing code.
 
 ## Project Purpose
 
-Logical Devices (`logical_devices`) is an open-source Home Assistant custom
+Logical Devices (`logical_devices`) is a source-available Home Assistant custom
 integration. It creates user-defined logical devices containing proxy entities backed
-by existing Home Assistant entities. It is intended for eventual HACS distribution.
+by existing Home Assistant entities. No open-source license has been selected yet.
+Public release packaging, GitHub mirroring, and HACS distribution are deferred during
+dogfooding.
 
 The central invariant is:
 
@@ -178,10 +180,11 @@ Not yet implemented:
 
 - Backing-device label manager (deferred)
 - Broad end-to-end tests using a fully initialized Home Assistant runtime
-- HACS metadata and release documentation
+- Release packaging, GitHub mirroring, and HACS distribution (deferred)
 
-The next intended milestone is HACS metadata and release documentation. Backing-device
-label reconciliation remains an MVP requirement but is explicitly deferred.
+There is no fixed feature milestone during dogfooding. Prioritize concrete findings
+from Barbie as small regression-tested commits. Backing-device labels and public
+distribution remain explicitly deferred.
 
 ## Repository Layout
 
@@ -310,6 +313,7 @@ installed source as the exact-version authority.
 - Keep `strings.json` and `translations/en.json` synchronized for UI changes.
 - Update this file and the README when architecture, scope, commands, or milestone
   status materially changes.
+- During dogfooding, prefer observed runtime gaps over speculative feature work.
 - Do not commit unless the user asks. When asked, verify the relevant checks first and
   report the resulting commit hash.
 
