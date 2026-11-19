@@ -1,23 +1,35 @@
 """Config and management flows for Logical Devices."""
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import probatio
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigFlowResult
 from homeassistant.core import callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
 from .const import (
     ACTION_CREATE,
+    ACTION_CREATE_PROXY,
     ACTION_DELETE,
     ACTION_RENAME,
     CONF_ACTION,
     CONF_AREA_ID,
+    CONF_BACKING_ENTITY_ID,
     CONF_DEVICE_ID,
     CONF_NAME,
     DOMAIN,
     INTEGRATION_NAME,
+)
+
+if TYPE_CHECKING:
+    from .models import ProxyPlatform
+
+SUPPORTED_PROXY_DOMAINS: tuple[ProxyPlatform, ...] = (
+    "binary_sensor",
+    "sensor",
+    "switch",
 )
 
 
@@ -56,6 +68,7 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
         actions = {ACTION_CREATE: "Create logical device"}
         if manager.logical_devices:
             actions |= {
+                ACTION_CREATE_PROXY: "Create proxy",
                 ACTION_RENAME: "Rename or move logical device",
                 ACTION_DELETE: "Delete logical device",
             }
@@ -63,6 +76,8 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
             match user_input[CONF_ACTION]:
                 case "create":
                     return await self.async_step_create()
+                case "create_proxy":
+                    return await self.async_step_create_proxy()
                 case "rename":
                     return await self.async_step_rename()
                 case "delete":
@@ -84,6 +99,54 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
                     )
                 }
             ),
+        )
+
+    async def async_step_create_proxy(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Create a proxy backed by an existing Home Assistant entity."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            backing_entity_id = user_input[CONF_BACKING_ENTITY_ID]
+            platform = self._proxy_platform(backing_entity_id)
+            registry_entry = er.async_get(self.hass).async_get(backing_entity_id)
+            if (
+                platform is None
+                or (
+                    registry_entry is None
+                    and self.hass.states.get(backing_entity_id) is None
+                )
+                or (registry_entry is not None and registry_entry.platform == DOMAIN)
+            ):
+                errors["base"] = "invalid_backing_entity"
+            else:
+                await self.config_entry.runtime_data.async_create_proxy(
+                    user_input[CONF_DEVICE_ID],
+                    name=user_input[CONF_NAME],
+                    platform=platform,
+                    backing_entity_id=backing_entity_id,
+                    backing_entity_registry_id=(
+                        registry_entry.id if registry_entry is not None else None
+                    ),
+                )
+                self.hass.config_entries.async_schedule_reload(
+                    self.config_entry.entry_id
+                )
+                return self.async_create_entry(data={})
+        return self.async_show_form(
+            step_id="create_proxy",
+            data_schema=probatio.Schema(
+                {
+                    probatio.Required(CONF_DEVICE_ID): self._device_selector(),
+                    probatio.Required(CONF_NAME): selector.TextSelector(),
+                    probatio.Required(CONF_BACKING_ENTITY_ID): selector.EntitySelector(
+                        selector.EntitySelectorConfig(
+                            domain=list(SUPPORTED_PROXY_DOMAINS)
+                        )
+                    ),
+                }
+            ),
+            errors=errors,
         )
 
     async def async_step_create(
@@ -156,3 +219,15 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
                 mode=selector.SelectSelectorMode.DROPDOWN,
             )
         )
+
+    @staticmethod
+    def _proxy_platform(entity_id: str) -> ProxyPlatform | None:
+        """Return the supported proxy platform for an entity ID."""
+        domain = entity_id.partition(".")[0]
+        if domain == "binary_sensor":
+            return "binary_sensor"
+        if domain == "sensor":
+            return "sensor"
+        if domain == "switch":
+            return "switch"
+        return None

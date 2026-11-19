@@ -14,11 +14,22 @@
     "step": {
       "init": { "title": "Manage logical devices" },
       "create": { "title": "Create logical device" },
+      "create_proxy": {
+        "title": "Create proxy",
+        "data": {
+          "device_id": "Logical device",
+          "name": "Proxy name",
+          "backing_entity_id": "Backing entity"
+        }
+      },
       "rename": { "title": "Rename or move logical device" },
       "delete": {
         "title": "Delete logical device",
         "description": "{warning}"
       }
+    },
+    "error": {
+      "invalid_backing_entity": "Select an existing sensor, binary sensor, or switch that is not another Logical Devices proxy."
     }
   }
 }

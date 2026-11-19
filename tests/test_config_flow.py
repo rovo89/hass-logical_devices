@@ -1,0 +1,204 @@
+"""Tests for Logical Devices management flows."""
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, cast
+from unittest.mock import patch
+
+import pytest
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+
+from custom_components.logical_devices.config_flow import LogicalDevicesOptionsFlow
+from custom_components.logical_devices.const import (
+    ACTION_CREATE_PROXY,
+    CONF_ACTION,
+    CONF_BACKING_ENTITY_ID,
+    CONF_DEVICE_ID,
+    CONF_NAME,
+    DOMAIN,
+)
+from custom_components.logical_devices.models import LogicalDevice
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from custom_components.logical_devices.models import ProxyPlatform
+
+
+@dataclass
+class FakeRegistryEntry:
+    """Minimal entity-registry entry for proxy creation tests."""
+
+    id: str
+    platform: str
+
+
+class FakeEntityRegistry:
+    """Resolve one optional entity-registry entry."""
+
+    def __init__(self, entry: FakeRegistryEntry | None) -> None:
+        """Initialize the fake registry."""
+        self.entry = entry
+
+    def async_get(self, _entity_id: str) -> FakeRegistryEntry | None:
+        """Return the configured registry entry."""
+        return self.entry
+
+
+class FakeManager:
+    """Capture options-flow proxy creation calls."""
+
+    def __init__(self) -> None:
+        """Initialize a manager containing one logical device."""
+        self.logical_devices = (LogicalDevice("device-id", "Pump"),)
+        self.created: list[dict[str, Any]] = []
+
+    async def async_create_proxy(
+        self,
+        logical_device_id: str,
+        *,
+        name: str,
+        platform: ProxyPlatform,
+        backing_entity_id: str,
+        backing_entity_registry_id: str | None,
+    ) -> None:
+        """Record a proxy creation request."""
+        self.created.append(
+            {
+                "logical_device_id": logical_device_id,
+                "name": name,
+                "platform": platform,
+                "backing_entity_id": backing_entity_id,
+                "backing_entity_registry_id": backing_entity_registry_id,
+            }
+        )
+
+
+@dataclass
+class FakeConfigEntry:
+    """Minimal config entry exposed to an options flow."""
+
+    runtime_data: FakeManager
+    entry_id: str = "config-entry-id"
+    domain: str = DOMAIN
+
+
+class FakeConfigEntries:
+    """Expose the config entry and capture reload scheduling."""
+
+    def __init__(self, entry: FakeConfigEntry) -> None:
+        """Initialize config-entry access."""
+        self.entry = entry
+        self.reloads: list[str] = []
+
+    def async_get_known_entry(self, _entry_id: str) -> FakeConfigEntry:
+        """Return the options flow's config entry."""
+        return self.entry
+
+    def async_schedule_reload(self, entry_id: str) -> None:
+        """Record a scheduled config-entry reload."""
+        self.reloads.append(entry_id)
+
+
+def _flow(
+    tmp_path: Path,
+) -> tuple[
+    HomeAssistant,
+    LogicalDevicesOptionsFlow,
+    FakeManager,
+    FakeConfigEntries,
+]:
+    """Create an options flow backed by minimal Home Assistant state."""
+    hass = HomeAssistant(str(tmp_path))
+    manager = FakeManager()
+    config_entries = FakeConfigEntries(FakeConfigEntry(manager))
+    object.__setattr__(hass, "config_entries", config_entries)
+    flow = LogicalDevicesOptionsFlow()
+    flow.hass = hass
+    flow.handler = "config-entry-id"
+    return hass, flow, manager, config_entries
+
+
+async def test_create_proxy_action_routes_to_native_form(tmp_path: Path) -> None:
+    """The management menu exposes proxy creation when a device exists."""
+    _, flow, _, _ = _flow(tmp_path)
+
+    result = await flow.async_step_init({CONF_ACTION: ACTION_CREATE_PROXY})
+    result_data = cast("dict[str, Any]", result)
+
+    assert result_data["type"] == "form"
+    assert result_data["step_id"] == "create_proxy"
+    schema = result_data["data_schema"]
+    assert schema(
+        {
+            CONF_DEVICE_ID: "device-id",
+            CONF_NAME: "Temperature",
+            CONF_BACKING_ENTITY_ID: "sensor.source",
+        }
+    ) == {
+        CONF_DEVICE_ID: "device-id",
+        CONF_NAME: "Temperature",
+        CONF_BACKING_ENTITY_ID: "sensor.source",
+    }
+
+
+async def test_create_proxy_persists_registry_identity_and_reloads(
+    tmp_path: Path,
+) -> None:
+    """A valid source is persisted with registry identity and appears at runtime."""
+    _, flow, manager, config_entries = _flow(tmp_path)
+    registry = FakeEntityRegistry(FakeRegistryEntry("registry-id", "mqtt"))
+
+    with patch.object(er, "async_get", return_value=registry):
+        result = await flow.async_step_create_proxy(
+            {
+                CONF_DEVICE_ID: "device-id",
+                CONF_NAME: "Temperature",
+                CONF_BACKING_ENTITY_ID: "sensor.source",
+            }
+        )
+
+    assert cast("dict[str, Any]", result)["type"] == "create_entry"
+    assert manager.created == [
+        {
+            "logical_device_id": "device-id",
+            "name": "Temperature",
+            "platform": "sensor",
+            "backing_entity_id": "sensor.source",
+            "backing_entity_registry_id": "registry-id",
+        }
+    ]
+    assert config_entries.reloads == ["config-entry-id"]
+
+
+@pytest.mark.parametrize(
+    ("backing_entity_id", "registry_entry"),
+    [
+        ("light.unsupported", FakeRegistryEntry("registry-id", "hue")),
+        ("sensor.proxy", FakeRegistryEntry("registry-id", DOMAIN)),
+        ("sensor.missing", None),
+    ],
+)
+async def test_create_proxy_rejects_invalid_backing_entities(
+    tmp_path: Path,
+    backing_entity_id: str,
+    registry_entry: FakeRegistryEntry | None,
+) -> None:
+    """Unsupported, self-referential, and missing sources are rejected."""
+    _, flow, manager, config_entries = _flow(tmp_path)
+    registry = FakeEntityRegistry(registry_entry)
+
+    with patch.object(er, "async_get", return_value=registry):
+        result = await flow.async_step_create_proxy(
+            {
+                CONF_DEVICE_ID: "device-id",
+                CONF_NAME: "Invalid",
+                CONF_BACKING_ENTITY_ID: backing_entity_id,
+            }
+        )
+    result_data = cast("dict[str, Any]", result)
+
+    assert result_data["type"] == "form"
+    assert result_data["errors"] == {"base": "invalid_backing_entity"}
+    assert manager.created == []
+    assert config_entries.reloads == []

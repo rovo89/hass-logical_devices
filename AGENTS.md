@@ -159,20 +159,21 @@ Implemented:
   and device-class mirroring, availability, and subscription cleanup
 - Live switch proxies with stable identity, logical-device association, state and
   availability mirroring, registry-aware command forwarding, and cleanup
+- Native proxy-creation options flow with supported-domain filtering, registry
+  identity capture, self-proxy rejection, and immediate runtime reload
 - Python 3.14 Nix development shell and locked Python dependencies
 - Ruff, strict mypy, pytest, VS Code tasks, `nixd`, and `nixfmt`
 
 Not yet implemented:
 
-- Proxy CRUD in the options flow
+- Proxy rename, source-rebinding, and deletion options flows
 - Dynamic entity-registry and runtime cleanup for individual proxy deletion
 - Backing-device label manager
 - Broad manager/config-flow/platform lifecycle tests
 - HACS metadata and release documentation
 
-The next intended milestone is proxy creation in the options flow. Keep it
-incremental: do not combine create, rebind, rename, and delete management in one
-change.
+The next intended milestone is proxy renaming in the options flow. Keep it
+incremental: do not combine rename, rebind, and delete management in one change.
 
 ## Repository Layout
 
