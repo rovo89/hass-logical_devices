@@ -3,7 +3,7 @@
 from typing import TYPE_CHECKING, cast
 from unittest.mock import Mock
 
-from homeassistant.components.sensor import SensorDeviceClass
+from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 from homeassistant.const import STATE_UNAVAILABLE, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import Entity
@@ -88,12 +88,16 @@ async def test_setup_adds_only_persisted_sensor_proxies(tmp_path: Path) -> None:
 
 
 async def test_sensor_mirrors_backing_state_and_metadata(tmp_path: Path) -> None:
-    """A live proxy mirrors state, availability, class, and unit."""
+    """A live proxy mirrors state, availability, class, unit, and state class."""
     hass = _hass(tmp_path)
     hass.states.async_set(
         "sensor.source",
         "21.5",
-        {"device_class": "temperature", "unit_of_measurement": "°C"},
+        {
+            "device_class": "temperature",
+            "unit_of_measurement": "°C",
+            "state_class": "measurement",
+        },
     )
     entity = LogicalDeviceSensor(hass, _definition())
 
@@ -103,17 +107,41 @@ async def test_sensor_mirrors_backing_state_and_metadata(tmp_path: Path) -> None
     assert entity.native_value == "21.5"
     assert entity.device_class is SensorDeviceClass.TEMPERATURE
     assert entity.native_unit_of_measurement == "°C"
+    initial_state_class = entity.state_class
+    assert initial_state_class is SensorStateClass.MEASUREMENT
     write_state.assert_called_once_with()
 
     hass.states.async_set(
         "sensor.source",
         "22.0",
-        {"device_class": "temperature", "unit_of_measurement": "°C"},
+        {
+            "device_class": "temperature",
+            "unit_of_measurement": "°C",
+            "state_class": "total",
+        },
     )
     await hass.async_block_till_done()
 
     assert entity.native_value == "22.0"
+    updated_state_class = entity.state_class
+    assert updated_state_class is SensorStateClass.TOTAL
     assert write_state.call_count == EXPECTED_UPDATE_COUNT
+
+
+async def test_sensor_ignores_missing_and_invalid_state_class(tmp_path: Path) -> None:
+    """Missing or invalid backing state classes are not exposed by the proxy."""
+    hass = _hass(tmp_path)
+    hass.states.async_set("sensor.source", "1")
+    entity = LogicalDeviceSensor(hass, _definition())
+
+    await _add_entity(hass, entity)
+
+    assert entity.state_class is None
+
+    hass.states.async_set("sensor.source", "2", {"state_class": "invalid"})
+    await hass.async_block_till_done()
+
+    assert entity.state_class is None
 
 
 async def test_sensor_is_unavailable_for_missing_or_unavailable_source(

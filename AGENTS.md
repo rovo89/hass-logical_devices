@@ -154,7 +154,8 @@ Implemented:
   rebinding, and idempotent cleanup
 - Config-entry forwarding and unloading for all three initial proxy platforms
 - Live sensor proxies with stable identity, logical-device association, state and
-  unit and device-class mirroring, availability, and subscription cleanup
+  unit, device-class, and state-class mirroring, availability, and subscription
+  cleanup
 - Live binary-sensor proxies with stable identity, logical-device association, state
   and device-class mirroring, availability, and subscription cleanup
 - Live switch proxies with stable identity, logical-device association, state and
@@ -171,7 +172,6 @@ Implemented:
 
 Not yet implemented:
 
-- Sensor state-class mirroring
 - Backing-device label manager
 - Broad manager/config-flow/platform lifecycle tests
 - HACS metadata and release documentation

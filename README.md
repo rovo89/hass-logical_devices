@@ -185,7 +185,7 @@ Implemented:
 - Registry-aware backing entity resolution, rename tracking, state subscriptions,
   rebinding, and idempotent cleanup
 - Live sensor proxies with stable identities, logical-device association, mirrored
-  native value, unit, device class, availability, and unload cleanup
+  native value, unit, device class, state class, availability, and unload cleanup
 - Live binary-sensor proxies with stable identities, logical-device association,
   mirrored state and device class, availability, and unload cleanup
 - Live switch proxies with stable identities, logical-device association, mirrored
@@ -202,7 +202,6 @@ Implemented:
 
 In progress or not yet implemented:
 
-- Sensor state-class mirroring
 - Backing-device label reconciliation
 - HACS packaging and release artifacts
 

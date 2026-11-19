@@ -2,7 +2,12 @@
 
 from typing import TYPE_CHECKING, Any
 
-from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
+from homeassistant.components.sensor import (
+    ATTR_STATE_CLASS,
+    SensorDeviceClass,
+    SensorEntity,
+    SensorStateClass,
+)
 from homeassistant.const import (
     ATTR_DEVICE_CLASS,
     ATTR_UNIT_OF_MEASUREMENT,
@@ -86,6 +91,17 @@ class LogicalDeviceSensor(SensorEntity):
         """Return the backing sensor's unit of measurement."""
         value = self._backing_attribute(ATTR_UNIT_OF_MEASUREMENT)
         return value if isinstance(value, str) else None
+
+    @property
+    def state_class(self) -> SensorStateClass | None:
+        """Return a valid state class from the backing sensor."""
+        value = self._backing_attribute(ATTR_STATE_CLASS)
+        if not isinstance(value, str):
+            return None
+        try:
+            return SensorStateClass(value)
+        except ValueError:
+            return None
 
     async def async_added_to_hass(self) -> None:
         """Start monitoring the backing sensor."""
