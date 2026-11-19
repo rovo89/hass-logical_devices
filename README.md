@@ -410,5 +410,4 @@ instance.
 
 ## License
 
-A license has not yet been selected. Until a license file is added, the source is
-publicly visible but no permission to copy, modify, or redistribute it is granted.
+Logical Devices is licensed under the [Apache License 2.0](LICENSE).

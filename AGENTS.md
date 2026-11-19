@@ -5,11 +5,10 @@ in this repository. Read it before changing code.
 
 ## Project Purpose
 
-Logical Devices (`logical_devices`) is a source-available Home Assistant custom
+Logical Devices (`logical_devices`) is an Apache-2.0-licensed Home Assistant custom
 integration. It creates user-defined logical devices containing proxy entities backed
-by existing Home Assistant entities. No open-source license has been selected yet.
-Public release packaging, GitHub mirroring, and HACS distribution are deferred during
-dogfooding.
+by existing Home Assistant entities. Public release packaging, GitHub mirroring, and
+HACS distribution are deferred during dogfooding.
 
 The central invariant is:
 
