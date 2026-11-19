@@ -1,7 +1,11 @@
 {
     "recommendations": [
-        "bbenoist.nix",
+        "charliermarsh.ruff",
+        "jnoortheen.nix-ide",
         "mkhl.direnv",
+        "ms-python.mypy-type-checker",
         "ms-python.python",
+        "ms-python.vscode-pylance",
+        "tamasfe.even-better-toml"
     ]
 }

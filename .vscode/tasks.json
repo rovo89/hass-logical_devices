@@ -1,0 +1,55 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Python: Format",
+            "type": "shell",
+            "command": "nix develop path:. --command bash -lc 'uv run ruff format .'",
+            "group": "build",
+            "problemMatcher": []
+        },
+        {
+            "label": "Python: Lint",
+            "type": "shell",
+            "command": "nix develop path:. --command bash -lc 'uv run ruff check .'",
+            "group": "build",
+            "problemMatcher": []
+        },
+        {
+            "label": "Python: Format Check",
+            "type": "shell",
+            "command": "nix develop path:. --command bash -lc 'uv run ruff format --check .'",
+            "group": "build",
+            "problemMatcher": []
+        },
+        {
+            "label": "Python: Type Check",
+            "type": "shell",
+            "command": "nix develop path:. --command bash -lc 'uv run mypy custom_components/logical_devices tests'",
+            "group": "build",
+            "problemMatcher": []
+        },
+        {
+            "label": "Python: Test",
+            "type": "shell",
+            "command": "nix develop path:. --command bash -lc 'uv run pytest'",
+            "group": "test",
+            "problemMatcher": []
+        },
+        {
+            "label": "Project: Check",
+            "dependsOrder": "sequence",
+            "dependsOn": [
+                "Python: Format Check",
+                "Python: Lint",
+                "Python: Type Check",
+                "Python: Test"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "problemMatcher": []
+        }
+    ]
+}
