@@ -194,3 +194,43 @@ async def test_delete_empty_logical_device_does_not_reload_platforms(
     assert device_registry.removed == ["device-registry-id"]
     assert entity_registry.removed == []
     schedule_reload.assert_not_called()
+
+
+async def test_rename_proxy_changes_only_name_and_preserves_identity(
+    tmp_path: Path,
+) -> None:
+    """Renaming persists a new name without changing identity or backing source."""
+    hass = _hass(tmp_path)
+    manager = LogicalDeviceManager(hass, "config-entry-id")
+    logical_device = LogicalDevice("device-id", "Device")
+    original = _proxy("proxy-id", logical_device.id, "sensor")
+    store = FakeStore()
+    object.__setattr__(
+        manager,
+        "_data",
+        IntegrationData(
+            logical_devices=(logical_device,),
+            proxies=(original,),
+        ),
+    )
+    object.__setattr__(manager, "_store", store)
+
+    renamed = await manager.async_rename_proxy(
+        original.id,
+        name="Renamed proxy",
+    )
+
+    assert renamed.name == "Renamed proxy"
+    assert renamed.id == original.id
+    assert renamed.logical_device_id == original.logical_device_id
+    assert renamed.platform == original.platform
+    assert renamed.backing_entity_id == original.backing_entity_id
+    assert renamed.backing_entity_registry_id == original.backing_entity_registry_id
+    assert manager.proxies == (renamed,)
+    assert (
+        store.saved[-1]
+        == IntegrationData(
+            logical_devices=(logical_device,),
+            proxies=(renamed,),
+        ).as_dict()
+    )

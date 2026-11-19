@@ -147,7 +147,7 @@ Implemented:
 - Home Assistant device-registry creation, update, and removal
 - Native logical-device create, rename/move, and delete flow
 - Persistent proxy definitions with stable identities
-- Manager-level proxy create, lookup, rebind, and delete operations
+- Manager-level proxy create, lookup, rename, rebind, and delete operations
 - Cascading proxy-definition, live-entity, entity-registry, and device-registry
   cleanup when a logical device is deleted
 - Registry-aware backing entity resolution, rename tracking, state subscriptions,
@@ -161,19 +161,20 @@ Implemented:
   availability mirroring, registry-aware command forwarding, and cleanup
 - Native proxy-creation options flow with supported-domain filtering, registry
   identity capture, self-proxy rejection, and immediate runtime reload
+- Native identity-preserving proxy-rename options flow with immediate runtime reload
 - Python 3.14 Nix development shell and locked Python dependencies
 - Ruff, strict mypy, pytest, VS Code tasks, `nixd`, and `nixfmt`
 
 Not yet implemented:
 
-- Proxy rename, source-rebinding, and deletion options flows
+- Proxy source-rebinding and deletion options flows
 - Dynamic entity-registry and runtime cleanup for individual proxy deletion
 - Backing-device label manager
 - Broad manager/config-flow/platform lifecycle tests
 - HACS metadata and release documentation
 
-The next intended milestone is proxy renaming in the options flow. Keep it
-incremental: do not combine rename, rebind, and delete management in one change.
+The next intended milestone is proxy source rebinding in the options flow. Keep it
+incremental: do not combine rebind and delete management in one change.
 
 ## Repository Layout
 

@@ -22,6 +22,13 @@
           "backing_entity_id": "Backing entity"
         }
       },
+      "rename_proxy": {
+        "title": "Rename proxy",
+        "data": {
+          "proxy_id": "Proxy",
+          "name": "New proxy name"
+        }
+      },
       "rename": { "title": "Rename or move logical device" },
       "delete": {
         "title": "Delete logical device",

@@ -8,10 +8,11 @@ Repository: <https://forgejo.goldenranch.app/sarah/hass-logical_devices>
 
 > [!WARNING]
 > Logical Devices is in early development. The storage model and logical-device
-> management foundation plus all three initial proxy platforms and proxy creation
-> exist, but the remaining proxy-management operations are not implemented yet. Do
-> not install this repository on a production Home Assistant instance unless you are
-> prepared to test incomplete software and recover from breaking changes.
+> management foundation plus all three initial proxy platforms, proxy creation, and
+> proxy renaming exist, but the remaining proxy-management operations are not
+> implemented yet. Do not install this repository on a production Home Assistant
+> instance unless you are prepared to test incomplete software and recover from
+> breaking changes.
 
 ## Why Logical Devices?
 
@@ -179,7 +180,7 @@ Implemented:
 - Logical-device entries in Home Assistant's device registry
 - Native logical-device create, rename/move, and delete flow
 - Stable persistent proxy definitions
-- Manager-level proxy create, lookup, rebind, and delete operations
+- Manager-level proxy create, lookup, rename, rebind, and delete operations
 - Cascading proxy-definition, live-entity, and entity-registry cleanup with
   logical-device deletion
 - Registry-aware backing entity resolution, rename tracking, state subscriptions,
@@ -192,12 +193,13 @@ Implemented:
   state and availability, command forwarding, and unload cleanup
 - Native proxy-creation form with supported-domain filtering, backing-registry
   identity capture, self-proxy rejection, and immediate runtime reload
+- Native identity-preserving proxy-rename form with immediate runtime reconciliation
 - Reproducible Nix and Python development environment
 - Ruff, strict mypy, pytest, `nixd`, `nixfmt`, and shared VS Code tasks
 
 In progress or not yet implemented:
 
-- Proxy rename, source-rebinding, and deletion forms
+- Proxy source-rebinding and deletion forms
 - Dynamic cleanup for individually deleted proxies
 - Backing-device label reconciliation
 - HACS packaging and release artifacts

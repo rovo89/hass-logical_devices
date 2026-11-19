@@ -177,6 +177,20 @@ class LogicalDeviceManager:
         await self._async_save()
         return updated
 
+    async def async_rename_proxy(self, proxy_id: str, *, name: str) -> ProxyDefinition:
+        """Rename a proxy without changing its stable identity or source."""
+        current = self.get_proxy(proxy_id)
+        updated = replace(current, name=name)
+        self._data = replace(
+            self._data,
+            proxies=tuple(
+                updated if proxy.id == proxy_id else proxy
+                for proxy in self._data.proxies
+            ),
+        )
+        await self._async_save()
+        return updated
+
     async def async_delete_proxy(self, proxy_id: str) -> None:
         """Delete a proxy definition."""
         self.get_proxy(proxy_id)

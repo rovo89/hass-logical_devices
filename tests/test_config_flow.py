@@ -11,13 +11,15 @@ from homeassistant.helpers import entity_registry as er
 from custom_components.logical_devices.config_flow import LogicalDevicesOptionsFlow
 from custom_components.logical_devices.const import (
     ACTION_CREATE_PROXY,
+    ACTION_RENAME_PROXY,
     CONF_ACTION,
     CONF_BACKING_ENTITY_ID,
     CONF_DEVICE_ID,
     CONF_NAME,
+    CONF_PROXY_ID,
     DOMAIN,
 )
-from custom_components.logical_devices.models import LogicalDevice
+from custom_components.logical_devices.models import LogicalDevice, ProxyDefinition
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -51,7 +53,24 @@ class FakeManager:
     def __init__(self) -> None:
         """Initialize a manager containing one logical device."""
         self.logical_devices = (LogicalDevice("device-id", "Pump"),)
+        self.proxies = (
+            ProxyDefinition(
+                id="proxy-id",
+                logical_device_id="device-id",
+                name="Temperature",
+                platform="sensor",
+                backing_entity_id="sensor.source",
+                backing_entity_registry_id="registry-id",
+            ),
+        )
         self.created: list[dict[str, Any]] = []
+        self.renamed: list[tuple[str, str]] = []
+
+    def get(self, logical_device_id: str) -> LogicalDevice:
+        """Return the configured logical device."""
+        if logical_device_id == self.logical_devices[0].id:
+            return self.logical_devices[0]
+        raise KeyError(logical_device_id)
 
     async def async_create_proxy(
         self,
@@ -72,6 +91,10 @@ class FakeManager:
                 "backing_entity_registry_id": backing_entity_registry_id,
             }
         )
+
+    async def async_rename_proxy(self, proxy_id: str, *, name: str) -> None:
+        """Record a proxy rename request."""
+        self.renamed.append((proxy_id, name))
 
 
 @dataclass
@@ -168,6 +191,27 @@ async def test_create_proxy_persists_registry_identity_and_reloads(
             "backing_entity_registry_id": "registry-id",
         }
     ]
+    assert config_entries.reloads == ["config-entry-id"]
+
+
+async def test_rename_proxy_preserves_selection_and_reloads(tmp_path: Path) -> None:
+    """The rename form selects an existing proxy and schedules reconciliation."""
+    _, flow, manager, config_entries = _flow(tmp_path)
+
+    form = await flow.async_step_init({CONF_ACTION: ACTION_RENAME_PROXY})
+    form_data = cast("dict[str, Any]", form)
+    assert form_data["type"] == "form"
+    assert form_data["step_id"] == "rename_proxy"
+    assert form_data["data_schema"](
+        {CONF_PROXY_ID: "proxy-id", CONF_NAME: "Room temperature"}
+    ) == {CONF_PROXY_ID: "proxy-id", CONF_NAME: "Room temperature"}
+
+    result = await flow.async_step_rename_proxy(
+        {CONF_PROXY_ID: "proxy-id", CONF_NAME: "Room temperature"}
+    )
+
+    assert cast("dict[str, Any]", result)["type"] == "create_entry"
+    assert manager.renamed == [("proxy-id", "Room temperature")]
     assert config_entries.reloads == ["config-entry-id"]
 
 
