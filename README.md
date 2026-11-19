@@ -13,10 +13,9 @@ Repository: <https://forgejo.goldenranch.app/sarah/hass-logical_devices>
 > [!WARNING]
 > Logical Devices is in early development. The storage model and logical-device
 > management foundation, all three initial proxy platforms, and proxy CRUD exist,
-> but backing-device labeling and public distribution are intentionally deferred
-> during dogfooding. Do not install this repository on a production Home Assistant
-> instance unless you are prepared to test incomplete software and recover from
-> breaking changes.
+> but public distribution is intentionally deferred during dogfooding. Do not install
+> this repository on a production Home Assistant instance unless you are prepared to
+> test incomplete software and recover from breaking changes.
 
 ## Why Logical Devices?
 
@@ -200,7 +199,6 @@ The MVP will provide:
 - Runtime changes without requiring a Home Assistant restart
 - Event-driven state synchronization
 - Availability handling for missing and unavailable backing entities
-- Automatic backing-device labeling for dashboard filtering
 - Automated lifecycle, registry, synchronization, and reconciliation tests
 
 Initial proxy platforms:
@@ -214,23 +212,6 @@ climate.
 
 The MVP will not include computed entities, expression engines, automatic device
 imports, multi-source fallbacks, or a separate database.
-
-## Automatic Backing-Device Labels
-
-This feature remains part of the planned MVP but is currently deferred.
-
-When a backing device supplies at least one entity used by a proxy, Logical Devices
-will apply this Home Assistant label:
-
-- Name: `Logical Device Backing Device`
-- Slug: `logical_device_backing_device`
-
-The label makes backing devices easy to filter from selected Home Assistant overview
-pages. It does not hide, disable, move, or reassign those devices.
-
-Logical Devices owns this label. It will derive the required labeled-device set from
-the current proxy assignments, preserve unrelated labels, and remove its label after
-the final reference to a backing device disappears.
 
 ## Current Status
 
@@ -273,7 +254,6 @@ Implemented:
 
 Deferred or not yet implemented:
 
-- Backing-device label reconciliation (deferred)
 - Full-runtime lifecycle coverage for switch proxies and management-flow scenarios
 - Release packaging and marketplace distribution (deferred during dogfooding)
 
@@ -299,8 +279,8 @@ Restart Home Assistant after initially installing the custom integration, then a
 **Logical Devices** from **Settings → Devices & services → Add integration**.
 
 The current integration supports logical-device and proxy CRUD through its Configure
-dialog and exposes live sensor, binary-sensor, and switch proxies. Backing-device
-labeling and supported release packaging remain deferred.
+dialog and exposes live sensor, binary-sensor, and switch proxies. Supported release
+packaging remains deferred.
 
 ## Development
 
@@ -404,7 +384,6 @@ flowchart TB
     platforms["Sensor, binary-sensor, and switch platforms"]
     resolver["Backing entity resolver"]
     diagnostics["Privacy-preserving config-entry diagnostics"]
-    labels["Backing-device label reconciler<br/>(deferred)"]
 
     config_entry --> manager
     manager --> storage
@@ -413,7 +392,6 @@ flowchart TB
     config_entry --> platforms
     platforms --> resolver
     config_entry --> diagnostics
-    config_entry -.-> labels
 ```
 
 The project uses one singleton Home Assistant config entry. Logical devices and

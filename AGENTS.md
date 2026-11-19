@@ -13,9 +13,7 @@ HACS distribution are deferred during dogfooding.
 The central invariant is:
 
 > Logical devices own proxy entities. Proxy entities reference backing entities.
-> Backing devices are never assigned to logical devices. After managed labeling is
-> implemented, referenced backing devices will receive only the integration-owned
-> label described below.
+> Backing devices are never assigned to or modified by logical devices.
 
 End users must be able to manage the integration entirely through the Home Assistant
 UI. Do not require YAML, Python, templates, or an external service.
@@ -105,30 +103,10 @@ Out of scope for the MVP:
 - Subscribe and unsubscribe through one idempotent lifecycle path used by removal,
   rebinding, config-entry unload, and logical-device deletion.
 - Rebinding must remove the old subscription, persist the new source, subscribe to
-  it, refresh state and metadata, preserve identity, and reconcile labels without a
-  Home Assistant restart.
+  it, refresh state and metadata, and preserve identity without a Home Assistant
+  restart.
 - Listen for entity-registry updates so ordinary backing entity renames continue to
   resolve through registry identity.
-
-## Backing Device Labels
-
-Automatic backing-device labeling is required before the MVP is complete.
-Implementation is explicitly deferred from the current development sequence.
-
-- Display name: `Logical Device Backing Device`
-- Slug: `logical_device_backing_device`
-- Automatic labeling is enabled by default.
-- Treat this label as exclusively owned by the integration. No provenance ledger is
-  required.
-- Derive the required labeled-device set from current proxy assignments; do not rely
-  on fragile reference counters.
-- Add the label when a backing device first becomes referenced.
-- Retain it while any proxy references an entity on that device.
-- Remove it after the last reference disappears.
-- Reconcile old and new devices after rebinding, entity-to-device changes, logical
-  device deletion, and Home Assistant startup.
-- Preserve every unrelated label and all other device metadata.
-- Handle backing entities without devices gracefully.
 
 ## UI Direction
 
@@ -183,13 +161,12 @@ Implemented:
 
 Not yet implemented:
 
-- Backing-device label manager (deferred)
 - Full-runtime lifecycle coverage for switch proxies and management-flow scenarios
 - Release packaging, GitHub mirroring, and HACS distribution (deferred)
 
 There is no fixed feature milestone during dogfooding. Prioritize concrete findings
-from Barbie as small regression-tested commits. Backing-device labels and public
-distribution remain explicitly deferred.
+from Barbie as small regression-tested commits. Public distribution remains
+explicitly deferred.
 
 ## Repository Layout
 
@@ -222,8 +199,8 @@ LICENSE              Apache License 2.0
 ```
 
 Do not treat these conceptual boundaries as a mandate for needless abstractions.
-Prefer small cohesive modules, but split platform entities, backing resolution, and
-label reconciliation out of `manager.py` as those features are introduced.
+Prefer small cohesive modules, but split platform entities and backing resolution out
+of `manager.py` as those features are introduced.
 
 ## Development Environment
 
@@ -289,7 +266,6 @@ installed source as the exact-version authority.
   logical device via device identifiers.
 - Runtime add/remove/rebind must work without restart.
 - Cleanup must be idempotent and must not leak listeners or orphan registry entries.
-- Preserve unrelated registry labels and metadata.
 - Log lifecycle failures with enough identity and source context to diagnose them,
   without logging secrets.
 - Provide diagnostics where useful as the integration matures.
@@ -303,7 +279,6 @@ installed source as the exact-version authority.
 - Cover missing, unavailable, renamed, removed, and reappearing backing entities.
 - Cover multiple proxies sharing one source and one backing device.
 - Cover logical-device deletion without modifying backing resources.
-- Cover label reconciliation, unrelated-label preservation, and no-device sources.
 - Prefer observable behavior over private implementation details.
 - Run focused tests while iterating, then the complete verification suite before
   committing.
@@ -340,6 +315,6 @@ a choice that would materially change any of these agreed decisions:
 - YAML configuration
 - Multiple backing entities per proxy
 - A separate database or external service
-- Changing ownership or metadata of backing entities/devices beyond the managed label
+- Changing ownership or metadata of backing entities or devices
 - Supporting a new platform in a way that requires rewriting shared managers
 
