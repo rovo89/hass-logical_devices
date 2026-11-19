@@ -22,7 +22,13 @@ async def async_setup_entry(
     manager = LogicalDeviceManager(hass, entry.entry_id)
     await manager.async_load()
     entry.runtime_data = manager
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    setup_complete = False
+    try:
+        await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+        setup_complete = True
+    finally:
+        if not setup_complete:
+            object.__delattr__(entry, "runtime_data")
     return True
 
 

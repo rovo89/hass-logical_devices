@@ -110,6 +110,7 @@ Out of scope for the MVP:
 ## Backing Device Labels
 
 Automatic backing-device labeling is required before the MVP is complete.
+Implementation is explicitly deferred from the current development sequence.
 
 - Display name: `Logical Device Backend`
 - Slug: `logical_device_backend`
@@ -167,17 +168,19 @@ Implemented:
   registry identity capture, source validation, and immediate runtime reload
 - Native proxy-deletion options flow with persistent, entity-registry, and runtime
   cleanup that preserves backing entities and parent logical devices
+- Config-entry setup, failure cleanup, platform forwarding, unload, stored-device
+  reconciliation, and reload identity tests
 - Python 3.14 Nix development shell and locked Python dependencies
 - Ruff, strict mypy, pytest, VS Code tasks, `nixd`, and `nixfmt`
 
 Not yet implemented:
 
-- Backing-device label manager
-- Broad manager/config-flow/platform lifecycle tests
+- Backing-device label manager (deferred)
+- Broad end-to-end tests using a fully initialized Home Assistant runtime
 - HACS metadata and release documentation
 
-The next intended milestone is backing-device label reconciliation derived from the
-current proxy assignments.
+The next intended milestone is HACS metadata and release documentation. Backing-device
+label reconciliation remains an MVP requirement but is explicitly deferred.
 
 ## Repository Layout
 

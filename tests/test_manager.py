@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
@@ -70,9 +70,14 @@ class FakeEntityRegistry:
 class FakeStore:
     """Capture manager persistence writes."""
 
-    def __init__(self) -> None:
+    def __init__(self, initial: dict[str, Any] | None = None) -> None:
         """Initialize an empty write log."""
+        self.initial = initial
         self.saved: list[dict[str, Any]] = []
+
+    async def async_load(self) -> dict[str, Any] | None:
+        """Return configured persisted integration data."""
+        return self.initial
 
     async def async_save(self, data: dict[str, Any]) -> None:
         """Record persisted integration data."""
@@ -100,6 +105,54 @@ def _proxy(
             "backing_entity_registry_id": None,
         }
     )
+
+
+async def test_load_reconciles_every_stored_logical_device(tmp_path: Path) -> None:
+    """Loading stored definitions reconciles each logical device into the registry."""
+    hass = _hass(tmp_path)
+    manager = LogicalDeviceManager(hass, "config-entry-id")
+    devices = (
+        LogicalDevice("first-device", "First", "first-area"),
+        LogicalDevice("second-device", "Second"),
+    )
+    object.__setattr__(
+        manager,
+        "_store",
+        FakeStore(IntegrationData(logical_devices=devices).as_dict()),
+    )
+    register_device = Mock()
+    object.__setattr__(manager, "_register_device", register_device)
+
+    await manager.async_load()
+
+    assert manager.logical_devices == devices
+    assert register_device.call_args_list == [
+        call(devices[0]),
+        call(devices[1]),
+    ]
+
+
+async def test_reload_preserves_stored_proxy_identity(tmp_path: Path) -> None:
+    """Fresh managers reconstruct the same proxy identity across a reload boundary."""
+    hass = _hass(tmp_path)
+    logical_device = LogicalDevice("device-id", "Device")
+    proxy = _proxy("stable-proxy-id", logical_device.id, "sensor")
+    stored = IntegrationData(
+        logical_devices=(logical_device,),
+        proxies=(proxy,),
+    ).as_dict()
+    loaded_proxies: list[ProxyDefinition] = []
+
+    for _ in range(2):
+        manager = LogicalDeviceManager(hass, "config-entry-id")
+        object.__setattr__(manager, "_store", FakeStore(stored))
+        object.__setattr__(manager, "_register_device", Mock())
+
+        await manager.async_load()
+        loaded_proxies.append(manager.proxies[0])
+
+    assert loaded_proxies == [proxy, proxy]
+    assert loaded_proxies[0].id == "stable-proxy-id"
 
 
 async def test_delete_logical_device_cleans_up_live_proxy_lifecycle(

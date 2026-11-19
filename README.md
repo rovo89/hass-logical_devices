@@ -156,6 +156,8 @@ imports, multi-source fallbacks, or a separate database.
 
 ## Automatic Backing-Device Labels
 
+This feature remains part of the planned MVP but is currently deferred.
+
 When a backing device supplies at least one entity used by a proxy, Logical Devices
 will apply this Home Assistant label:
 
@@ -197,12 +199,15 @@ Implemented:
   registry identity capture, source validation, and immediate runtime reconciliation
 - Native proxy-deletion form with persistent, entity-registry, and live-runtime
   cleanup that preserves backing entities and parent logical devices
+- Config-entry setup, failure cleanup, platform forwarding, unload, stored-device
+  reconciliation, and reload identity tests
 - Reproducible Nix and Python development environment
 - Ruff, strict mypy, pytest, `nixd`, `nixfmt`, and shared VS Code tasks
 
-In progress or not yet implemented:
+Deferred or not yet implemented:
 
-- Backing-device label reconciliation
+- Backing-device label reconciliation (deferred)
+- Broad end-to-end tests using a fully initialized Home Assistant runtime
 - HACS packaging and release artifacts
 
 See the [issue tracker](https://forgejo.goldenranch.app/sarah/hass-logical_devices/issues)
@@ -295,7 +300,7 @@ Config entry
 │   └── Proxy-definition lifecycle
 ├── Sensor, binary-sensor, and switch platforms
 │   └── Backing entity resolver
-└── Backing-device label reconciler        (planned)
+└── Backing-device label reconciler        (deferred)
 ```
 
 The project uses one singleton Home Assistant config entry. Logical devices and
