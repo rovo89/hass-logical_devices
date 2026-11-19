@@ -93,8 +93,8 @@ Out of scope for the MVP:
 - Use event-driven state tracking rather than polling.
 - A proxy is unavailable when its backing entity is unavailable or missing. Never
   present a stale measurement as valid.
-- Sensors mirror native value, native unit, device class, state class, availability,
-  and only attributes appropriate for a sensor.
+- Sensors mirror native value, native unit, device class, state class, effective
+  display precision, availability, and only attributes appropriate for a sensor.
 - Binary sensors mirror binary state, device class, and availability.
 - Switches mirror on/off state and delegate `turn_on` and `turn_off` to the backing
   switch.
@@ -155,8 +155,8 @@ Implemented:
   rebinding, and idempotent cleanup
 - Config-entry forwarding and unloading for all three initial proxy platforms
 - Live sensor proxies with stable identity, logical-device association, state and
-  unit, device-class, and state-class mirroring, availability, and subscription
-  cleanup
+  unit, device-class, state-class, and display-precision mirroring, availability, and
+  subscription cleanup
 - Live binary-sensor proxies with stable identity, logical-device association, state
   and device-class mirroring, availability, and subscription cleanup
 - Live switch proxies with stable identity, logical-device association, state and

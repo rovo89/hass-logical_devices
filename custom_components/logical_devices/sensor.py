@@ -14,6 +14,7 @@ from homeassistant.const import (
     STATE_UNAVAILABLE,
 )
 from homeassistant.core import HomeAssistant, State, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.typing import StateType
@@ -47,6 +48,7 @@ class LogicalDeviceSensor(SensorEntity):
 
     def __init__(self, hass: HomeAssistant, definition: ProxyDefinition) -> None:
         """Initialize a logical-device sensor."""
+        self._backing_hass = hass
         self._attr_name = definition.name
         self._attr_unique_id = definition.id
         self._attr_device_info = DeviceInfo(
@@ -102,6 +104,24 @@ class LogicalDeviceSensor(SensorEntity):
             return SensorStateClass(value)
         except ValueError:
             return None
+
+    @property
+    def suggested_display_precision(self) -> int | None:
+        """Mirror the effective display precision of the backing sensor."""
+        entity_id = self._resolver.current_entity_id
+        if entity_id is None:
+            return None
+        registry_entry = er.async_get(self._backing_hass).async_get(entity_id)
+        if registry_entry is None:
+            return None
+        sensor_options = registry_entry.options.get("sensor")
+        if sensor_options is None:
+            return None
+        for option in ("display_precision", "suggested_display_precision"):
+            precision = sensor_options.get(option)
+            if isinstance(precision, int) and not isinstance(precision, bool):
+                return precision
+        return None
 
     async def async_added_to_hass(self) -> None:
         """Start monitoring the backing sensor."""

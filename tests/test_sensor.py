@@ -1,11 +1,13 @@
 """Tests for live sensor proxy entities."""
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 from homeassistant.const import STATE_UNAVAILABLE, Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import Entity
 
 from custom_components.logical_devices import PLATFORMS
@@ -24,6 +26,27 @@ if TYPE_CHECKING:
     from custom_components.logical_devices.manager import LogicalDeviceManager
 
 EXPECTED_UPDATE_COUNT = 2
+SUGGESTED_DISPLAY_PRECISION = 2
+EXPLICIT_DISPLAY_PRECISION = 3
+
+
+@dataclass
+class FakeRegistryEntry:
+    """Minimal registry entry carrying sensor display options."""
+
+    options: dict[str, dict[str, object]]
+
+
+class FakeEntityRegistry:
+    """Expose mutable backing sensor registry metadata."""
+
+    def __init__(self, entry: FakeRegistryEntry | None = None) -> None:
+        """Initialize the configured entry."""
+        self.entry = entry
+
+    def async_get(self, _entity_id: str) -> FakeRegistryEntry | None:
+        """Return the configured entry."""
+        return self.entry
 
 
 def _hass(tmp_path: Path) -> HomeAssistant:
@@ -142,6 +165,65 @@ async def test_sensor_ignores_missing_and_invalid_state_class(tmp_path: Path) ->
     await hass.async_block_till_done()
 
     assert entity.state_class is None
+
+
+async def test_sensor_mirrors_effective_display_precision(tmp_path: Path) -> None:
+    """Backing precision is mirrored and explicit precision wins over suggested."""
+    hass = _hass(tmp_path)
+    registry = FakeEntityRegistry(
+        FakeRegistryEntry(
+            {"sensor": {"suggested_display_precision": SUGGESTED_DISPLAY_PRECISION}}
+        )
+    )
+    hass.states.async_set("sensor.source", "118.27")
+    entity = LogicalDeviceSensor(hass, _definition())
+
+    with patch.object(er, "async_get", return_value=registry):
+        write_state = await _add_entity(hass, entity)
+
+        assert entity.suggested_display_precision == SUGGESTED_DISPLAY_PRECISION
+
+        registry.entry = FakeRegistryEntry(
+            {
+                "sensor": {
+                    "display_precision": EXPLICIT_DISPLAY_PRECISION,
+                    "suggested_display_precision": 1,
+                }
+            }
+        )
+        event_data: er.EventEntityRegistryUpdatedData = {
+            "action": "update",
+            "entity_id": "sensor.source",
+            "changes": {"options": {}},
+        }
+        hass.bus.async_fire_internal(er.EVENT_ENTITY_REGISTRY_UPDATED, event_data)
+        await hass.async_block_till_done()
+
+        assert entity.suggested_display_precision == EXPLICIT_DISPLAY_PRECISION
+    assert write_state.call_count == EXPECTED_UPDATE_COUNT
+
+
+async def test_sensor_ignores_missing_and_invalid_display_precision(
+    tmp_path: Path,
+) -> None:
+    """Missing or malformed backing precision is not exposed by the proxy."""
+    hass = _hass(tmp_path)
+    hass.states.async_set("sensor.source", "118.27")
+    entity = LogicalDeviceSensor(hass, _definition())
+    registry = FakeEntityRegistry()
+
+    with patch.object(er, "async_get", return_value=registry):
+        await _add_entity(hass, entity)
+
+        assert entity.suggested_display_precision is None
+
+        registry.entry = FakeRegistryEntry(
+            {"sensor": {"suggested_display_precision": "invalid"}}
+        )
+        hass.states.async_set("sensor.source", "118.28")
+        await hass.async_block_till_done()
+
+        assert entity.suggested_display_precision is None
 
 
 async def test_sensor_is_unavailable_for_missing_or_unavailable_source(
