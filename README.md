@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="custom_components/logical_devices/brand/icon@2x.png" width="256" alt="Logical Devices logo">
+</p>
+
 # Logical Devices
 
 Logical Devices is a custom integration for [Home Assistant](https://www.home-assistant.io/)
@@ -29,20 +33,35 @@ Consider an off-grid water system:
 Logical Devices adds an abstraction layer without modifying either backing
 integration:
 
-```text
-Water Pump
-├── switch.water_pump
-│   └── switch.sonoff_s31_relay
-├── sensor.water_pump_power
-│   └── sensor.sonoff_s31_power
-├── sensor.water_pump_flow
-│   └── sensor.esp32_flow_rate
-└── sensor.water_pump_output_pressure
-    └── sensor.esp32_output_pressure
+```mermaid
+flowchart LR
+    subgraph pump["Logical Device: Water Pump"]
+        pump_switch["switch.water_pump"]
+        pump_power["sensor.water_pump_power"]
+        pump_flow["sensor.water_pump_flow"]
+        pump_pressure["sensor.water_pump_output_pressure"]
+    end
 
-Water Tank
-└── sensor.water_tank_level
-    └── sensor.esp32_tank_level
+    subgraph tank["Logical Device: Water Tank"]
+        tank_level["sensor.water_tank_level"]
+    end
+
+    subgraph sonoff["Backing Device: Sonoff S31"]
+        sonoff_relay["switch.sonoff_s31_relay"]
+        sonoff_power["sensor.sonoff_s31_power"]
+    end
+
+    subgraph esp32["Backing Device: ESP32"]
+        esp32_flow["sensor.esp32_flow_rate"]
+        esp32_pressure["sensor.esp32_output_pressure"]
+        esp32_level["sensor.esp32_tank_level"]
+    end
+
+    pump_switch -->|backed by| sonoff_relay
+    pump_power -->|backed by| sonoff_power
+    pump_flow -->|backed by| esp32_flow
+    pump_pressure -->|backed by| esp32_pressure
+    tank_level -->|backed by| esp32_level
 ```
 
 Automations, dashboards, and scripts can use the stable logical entities. If the
@@ -109,11 +128,22 @@ Logical Devices uses four specific terms:
 
 The relationship is always entity-based:
 
-```text
-Logical Device
-├── Proxy Entity A ──> Backing Entity A
-├── Proxy Entity B ──> Backing Entity B
-└── Proxy Entity C ──> Backing Entity C
+```mermaid
+flowchart LR
+    logical_device["Logical Device"]
+    proxy_a["Proxy Entity A"]
+    proxy_b["Proxy Entity B"]
+    proxy_c["Proxy Entity C"]
+    backing_a["Backing Entity A"]
+    backing_b["Backing Entity B"]
+    backing_c["Backing Entity C"]
+
+    logical_device -->|owns| proxy_a
+    logical_device -->|owns| proxy_b
+    logical_device -->|owns| proxy_c
+    proxy_a -->|backed by| backing_a
+    proxy_b -->|backed by| backing_b
+    proxy_c -->|backed by| backing_c
 ```
 
 Backing devices are never imported, moved, assigned to logical devices, or otherwise
@@ -364,16 +394,26 @@ Ruff, direnv, Nix IDE, and TOML extensions.
 
 The backend is intentionally separated from the temporary management UI:
 
-```text
-Config entry
-├── LogicalDeviceManager
-│   ├── Versioned storage
-│   ├── Logical-device lifecycle
-│   └── Proxy-definition lifecycle
-├── Sensor, binary-sensor, and switch platforms
-│   └── Backing entity resolver
-├── Privacy-preserving config-entry diagnostics
-└── Backing-device label reconciler        (deferred)
+```mermaid
+flowchart TB
+    config_entry["Singleton config entry"]
+    manager["LogicalDeviceManager"]
+    storage["Versioned storage"]
+    logical_lifecycle["Logical-device lifecycle"]
+    proxy_lifecycle["Proxy-definition lifecycle"]
+    platforms["Sensor, binary-sensor, and switch platforms"]
+    resolver["Backing entity resolver"]
+    diagnostics["Privacy-preserving config-entry diagnostics"]
+    labels["Backing-device label reconciler<br/>(deferred)"]
+
+    config_entry --> manager
+    manager --> storage
+    manager --> logical_lifecycle
+    manager --> proxy_lifecycle
+    config_entry --> platforms
+    platforms --> resolver
+    config_entry --> diagnostics
+    config_entry -.-> labels
 ```
 
 The project uses one singleton Home Assistant config entry. Logical devices and
@@ -391,34 +431,22 @@ For the complete engineering invariants and agent workflow, see
 
 ## Repository Layout
 
-```text
-custom_components/logical_devices/
-├── __init__.py
-├── backing_entity.py
-├── binary_sensor.py
-├── brand/
-├── config_flow.py
-├── const.py
-├── diagnostics.py
-├── manager.py
-├── manifest.json
-├── models.py
-├── sensor.py
-├── strings.json
-├── switch.py
-└── translations/
-tests/
-├── conftest.py
-├── test_runtime.py
-└── test_*.py
-.vscode/
-.envrc
-AGENTS.md
-flake.nix
-flake.lock
-LICENSE
-pyproject.toml
-uv.lock
+```mermaid
+flowchart TB
+    root["logical_devices/"]
+    component_dir["custom_components/logical_devices/"]
+    tests_dir["tests/"]
+    vscode_dir[".vscode/"]
+    root_files[".envrc<br/>AGENTS.md<br/>flake.nix<br/>flake.lock<br/>LICENSE<br/>pyproject.toml<br/>uv.lock"]
+    component_files["__init__.py<br/>backing_entity.py<br/>binary_sensor.py<br/>brand/<br/>config_flow.py<br/>const.py<br/>diagnostics.py<br/>manager.py<br/>manifest.json<br/>models.py<br/>sensor.py<br/>strings.json<br/>switch.py<br/>translations/"]
+    test_files["conftest.py<br/>test_runtime.py<br/>test_*.py"]
+
+    root --> component_dir
+    root --> tests_dir
+    root --> vscode_dir
+    root --> root_files
+    component_dir --> component_files
+    tests_dir --> test_files
 ```
 
 ## Contributing
