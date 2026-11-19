@@ -1,0 +1,7 @@
+{
+    "recommendations": [
+        "bbenoist.nix",
+        "mkhl.direnv",
+        "ms-python.python",
+    ]
+}

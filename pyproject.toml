@@ -1,0 +1,62 @@
+[project]
+name = "logical-devices"
+version = "0.1.0"
+description = "Logical devices composed of proxy entities for Home Assistant"
+requires-python = ">=3.14.2,<3.15"
+dependencies = []
+
+[dependency-groups]
+dev = [
+  "homeassistant==2026.11.2",
+  "mypy>=1.18.2",
+  "pytest>=8.4.2",
+  "pytest-asyncio>=1.2.0",
+  "pytest-cov>=7.0.0",
+  "ruff>=0.14.5",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+explicit_package_bases = true
+files = ["custom_components/logical_devices", "tests"]
+plugins = []
+warn_unreachable = true
+
+[[tool.mypy.overrides]]
+module = ["voluptuous", "voluptuous.*"]
+ignore_missing_imports = true
+
+[tool.ruff]
+target-version = "py314"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+  "ANN401", # Any is allowed at serialization and framework boundaries.
+  "ARG001", # Home Assistant callback signatures include framework-owned arguments.
+  "ARG004", # Home Assistant static factory signatures include the config entry.
+  "COM812", # Conflicts with the formatter.
+  "CPY001", # The project does not impose per-file copyright headers.
+  "D203",   # Incompatible with D211.
+  "D213",   # Incompatible with D212.
+  "EM101",  # Direct exception messages are clearest for storage validation.
+  "TC002",  # Home Assistant runtime imports also provide useful runtime validation.
+  "TRY003", # Validation errors intentionally carry specific messages.
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+
+[tool.coverage.run]
+branch = true
+source = ["custom_components/logical_devices"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 90

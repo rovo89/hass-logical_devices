@@ -1,0 +1,10 @@
+{
+  "domain": "logical_devices",
+  "name": "Logical Devices",
+  "codeowners": [],
+  "config_flow": true,
+  "documentation": "https://github.com/example/logical_devices",
+  "integration_type": "helper",
+  "iot_class": "calculated",
+  "version": "0.1.0"
+}

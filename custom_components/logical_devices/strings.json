@@ -1,0 +1,24 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up Logical Devices",
+        "description": "Create the Logical Devices manager. Logical devices can be added from the integration's Configure dialog."
+      }
+    },
+    "abort": {
+      "already_configured": "Logical Devices is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": { "title": "Manage logical devices" },
+      "create": { "title": "Create logical device" },
+      "rename": { "title": "Rename or move logical device" },
+      "delete": {
+        "title": "Delete logical device",
+        "description": "{warning}"
+      }
+    }
+  }
+}

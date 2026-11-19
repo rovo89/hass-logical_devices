@@ -1,0 +1,17 @@
+"""Constants for Logical Devices."""
+
+from typing import Final
+
+DOMAIN: Final = "logical_devices"
+INTEGRATION_NAME: Final = "Logical Devices"
+MANUFACTURER: Final = "Logical Devices"
+MODEL: Final = "Logical Device"
+
+CONF_ACTION: Final = "action"
+CONF_AREA_ID: Final = "area_id"
+CONF_DEVICE_ID: Final = "device_id"
+CONF_NAME: Final = "name"
+
+ACTION_CREATE: Final = "create"
+ACTION_DELETE: Final = "delete"
+ACTION_RENAME: Final = "rename"
