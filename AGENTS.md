@@ -146,6 +146,7 @@ Implementation is explicitly deferred from the current development sequence.
 Implemented:
 
 - Loadable custom-integration scaffold and singleton config flow
+- Local transparent integration branding at standard and high-DPI resolutions
 - Versioned storage models
 - Persistent logical-device definitions
 - Home Assistant device-registry creation, update, and removal
@@ -197,6 +198,7 @@ custom_components/logical_devices/
   __init__.py       Config-entry setup and unload
   backing_entity.py Registry-aware backing resolution and event subscriptions
   binary_sensor.py  Live binary-sensor proxy platform
+  brand/            Local Home Assistant integration icons
   config_flow.py    Initial setup and temporary native management UI
   const.py          Integration constants
   diagnostics.py    Redacted config-entry structural diagnostics

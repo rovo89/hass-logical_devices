@@ -177,6 +177,7 @@ the final reference to a backing device disappears.
 Implemented:
 
 - Custom-integration and singleton config-entry scaffolding
+- Local transparent integration branding at standard and high-DPI resolutions
 - Versioned Home Assistant storage models
 - Stable logical-device definitions
 - Logical-device entries in Home Assistant's device registry
@@ -365,6 +366,7 @@ custom_components/logical_devices/
 ├── __init__.py
 ├── backing_entity.py
 ├── binary_sensor.py
+├── brand/
 ├── config_flow.py
 ├── const.py
 ├── diagnostics.py
