@@ -148,7 +148,8 @@ Implemented:
 - Native logical-device create, rename/move, and delete flow
 - Persistent proxy definitions with stable identities
 - Manager-level proxy create, lookup, rebind, and delete operations
-- Cascading removal of proxy definitions when a logical device is deleted
+- Cascading proxy-definition, live-entity, entity-registry, and device-registry
+  cleanup when a logical device is deleted
 - Registry-aware backing entity resolution, rename tracking, state subscriptions,
   rebinding, and idempotent cleanup
 - Config-entry forwarding and unloading for all three initial proxy platforms
@@ -164,7 +165,7 @@ Implemented:
 Not yet implemented:
 
 - Proxy CRUD in the options flow
-- Dynamic entity-registry cleanup for live proxy deletion
+- Dynamic entity-registry and runtime cleanup for individual proxy deletion
 - Backing-device label manager
 - Broad manager/config-flow/platform lifecycle tests
 - HACS metadata and release documentation

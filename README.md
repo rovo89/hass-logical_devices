@@ -180,7 +180,8 @@ Implemented:
 - Native logical-device create, rename/move, and delete flow
 - Stable persistent proxy definitions
 - Manager-level proxy create, lookup, rebind, and delete operations
-- Cascading proxy-definition removal with logical-device deletion
+- Cascading proxy-definition, live-entity, and entity-registry cleanup with
+  logical-device deletion
 - Registry-aware backing entity resolution, rename tracking, state subscriptions,
   rebinding, and idempotent cleanup
 - Live sensor proxies with stable identities, logical-device association, mirrored
@@ -195,7 +196,7 @@ Implemented:
 In progress or not yet implemented:
 
 - Proxy management forms
-- Dynamic runtime entity cleanup and registry reconciliation
+- Dynamic cleanup for individually deleted proxies
 - Backing-device label reconciliation
 - HACS packaging and release artifacts
 

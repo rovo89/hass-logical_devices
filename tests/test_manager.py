@@ -1,0 +1,196 @@
+"""Tests for logical-device and proxy lifecycle management."""
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
+from unittest.mock import Mock, patch
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+
+from custom_components.logical_devices.const import DOMAIN
+from custom_components.logical_devices.manager import LogicalDeviceManager
+from custom_components.logical_devices.models import (
+    IntegrationData,
+    LogicalDevice,
+    ProxyDefinition,
+)
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+
+@dataclass
+class FakeDeviceEntry:
+    """Minimal logical-device registry entry."""
+
+    id: str
+
+
+class FakeDeviceRegistry:
+    """Record logical-device registry removals."""
+
+    def __init__(self, logical_device_id: str) -> None:
+        """Initialize the registry with one logical device."""
+        self.logical_device_id = logical_device_id
+        self.removed: list[str] = []
+
+    def async_get_device(
+        self, *, identifiers: set[tuple[str, str]]
+    ) -> FakeDeviceEntry | None:
+        """Return the configured logical-device entry."""
+        if identifiers == {(DOMAIN, self.logical_device_id)}:
+            return FakeDeviceEntry("device-registry-id")
+        return None
+
+    def async_remove_device(self, device_id: str) -> None:
+        """Record a device removal."""
+        self.removed.append(device_id)
+
+
+class FakeEntityRegistry:
+    """Record proxy entity-registry removals."""
+
+    def __init__(self, entity_ids: dict[tuple[str, str, str], str]) -> None:
+        """Initialize known proxy registry identities."""
+        self.entity_ids = entity_ids
+        self.removed: list[str] = []
+
+    def async_get_entity_id(
+        self, domain: str, platform: str, unique_id: str
+    ) -> str | None:
+        """Resolve an entity ID from its registry identity."""
+        return self.entity_ids.get((domain, platform, unique_id))
+
+    def async_remove(self, entity_id: str) -> None:
+        """Record an entity removal."""
+        self.removed.append(entity_id)
+
+
+class FakeStore:
+    """Capture manager persistence writes."""
+
+    def __init__(self) -> None:
+        """Initialize an empty write log."""
+        self.saved: list[dict[str, Any]] = []
+
+    async def async_save(self, data: dict[str, Any]) -> None:
+        """Record persisted integration data."""
+        self.saved.append(data)
+
+
+def _hass(tmp_path: Path) -> HomeAssistant:
+    """Create a minimal Home Assistant instance."""
+    return HomeAssistant(str(tmp_path))
+
+
+def _proxy(
+    proxy_id: str,
+    logical_device_id: str,
+    platform: str,
+) -> ProxyDefinition:
+    """Create a persisted proxy definition for lifecycle tests."""
+    return ProxyDefinition.from_dict(
+        {
+            "id": proxy_id,
+            "logical_device_id": logical_device_id,
+            "name": proxy_id,
+            "platform": platform,
+            "backing_entity_id": f"{platform}.source",
+            "backing_entity_registry_id": None,
+        }
+    )
+
+
+async def test_delete_logical_device_cleans_up_live_proxy_lifecycle(
+    tmp_path: Path,
+) -> None:
+    """Deleting a device removes its proxy registry entries and reloads runtime."""
+    hass = _hass(tmp_path)
+    manager = LogicalDeviceManager(hass, "config-entry-id")
+    deleted_device = LogicalDevice("deleted-device", "Deleted")
+    retained_device = LogicalDevice("retained-device", "Retained")
+    deleted_proxies = (
+        _proxy("sensor-proxy", deleted_device.id, "sensor"),
+        _proxy("binary-proxy", deleted_device.id, "binary_sensor"),
+        _proxy("switch-proxy", deleted_device.id, "switch"),
+    )
+    retained_proxy = _proxy("retained-proxy", retained_device.id, "sensor")
+    data = IntegrationData(
+        logical_devices=(deleted_device, retained_device),
+        proxies=(*deleted_proxies, retained_proxy),
+    )
+    store = FakeStore()
+    object.__setattr__(manager, "_data", data)
+    object.__setattr__(manager, "_store", store)
+    entity_registry = FakeEntityRegistry(
+        {
+            (proxy.platform, DOMAIN, proxy.id): f"{proxy.platform}.{proxy.id}"
+            for proxy in (*deleted_proxies, retained_proxy)
+        }
+    )
+    device_registry = FakeDeviceRegistry(deleted_device.id)
+    schedule_reload = Mock()
+    object.__setattr__(
+        hass,
+        "config_entries",
+        Mock(async_schedule_reload=schedule_reload),
+    )
+
+    with (
+        patch.object(er, "async_get", return_value=entity_registry),
+        patch.object(dr, "async_get", return_value=device_registry),
+    ):
+        await manager.async_delete(deleted_device.id)
+
+    assert manager.logical_devices == (retained_device,)
+    assert manager.proxies == (retained_proxy,)
+    assert (
+        store.saved[-1]
+        == IntegrationData(
+            logical_devices=(retained_device,),
+            proxies=(retained_proxy,),
+        ).as_dict()
+    )
+    assert entity_registry.removed == [
+        "sensor.sensor-proxy",
+        "binary_sensor.binary-proxy",
+        "switch.switch-proxy",
+    ]
+    assert "sensor.retained-proxy" not in entity_registry.removed
+    assert device_registry.removed == ["device-registry-id"]
+    schedule_reload.assert_called_once_with("config-entry-id")
+
+
+async def test_delete_empty_logical_device_does_not_reload_platforms(
+    tmp_path: Path,
+) -> None:
+    """Deleting a device without proxies does not perform a needless reload."""
+    hass = _hass(tmp_path)
+    manager = LogicalDeviceManager(hass, "config-entry-id")
+    logical_device = LogicalDevice("empty-device", "Empty")
+    object.__setattr__(
+        manager,
+        "_data",
+        IntegrationData(logical_devices=(logical_device,)),
+    )
+    object.__setattr__(manager, "_store", FakeStore())
+    entity_registry = FakeEntityRegistry({})
+    device_registry = FakeDeviceRegistry(logical_device.id)
+    schedule_reload = Mock()
+    object.__setattr__(
+        hass,
+        "config_entries",
+        Mock(async_schedule_reload=schedule_reload),
+    )
+
+    with (
+        patch.object(er, "async_get", return_value=entity_registry),
+        patch.object(dr, "async_get", return_value=device_registry),
+    ):
+        await manager.async_delete(logical_device.id)
+
+    assert manager.logical_devices == ()
+    assert device_registry.removed == ["device-registry-id"]
+    assert entity_registry.removed == []
+    schedule_reload.assert_not_called()

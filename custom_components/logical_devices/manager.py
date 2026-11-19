@@ -6,6 +6,7 @@ from uuid import uuid4
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN, MANUFACTURER, MODEL
@@ -80,8 +81,13 @@ class LogicalDeviceManager:
         return updated
 
     async def async_delete(self, logical_device_id: str) -> None:
-        """Delete a logical device definition and registry entry."""
+        """Delete a logical device and all of its persisted and live proxies."""
         self.get(logical_device_id)
+        removed_proxies = tuple(
+            proxy
+            for proxy in self._data.proxies
+            if proxy.logical_device_id == logical_device_id
+        )
         self._data = replace(
             self._data,
             logical_devices=tuple(
@@ -97,11 +103,21 @@ class LogicalDeviceManager:
         )
         await self._async_save()
 
-        registry = dr.async_get(self._hass)
-        if entry := registry.async_get_device(
+        entity_registry = er.async_get(self._hass)
+        for proxy in removed_proxies:
+            if entity_id := entity_registry.async_get_entity_id(
+                proxy.platform, DOMAIN, proxy.id
+            ):
+                entity_registry.async_remove(entity_id)
+
+        device_registry = dr.async_get(self._hass)
+        if entry := device_registry.async_get_device(
             identifiers={(DOMAIN, logical_device_id)}
         ):
-            registry.async_remove_device(entry.id)
+            device_registry.async_remove_device(entry.id)
+
+        if removed_proxies:
+            self._hass.config_entries.async_schedule_reload(self._config_entry_id)
 
     def get(self, logical_device_id: str) -> LogicalDevice:
         """Return a logical device or raise KeyError."""
