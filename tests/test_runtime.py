@@ -31,6 +31,19 @@ ENUM_SENSOR_PROXY_ID = "charge-state-proxy"
 BINARY_SENSOR_PROXY_ID = "running-proxy"
 
 
+def _register_logical_device(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    name: str,
+) -> None:
+    """Create the Home Assistant-owned logical-device metadata."""
+    dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, LOGICAL_DEVICE_ID)},
+        name=name,
+    )
+
+
 async def _async_set_running_backing_state(
     hass: HomeAssistant,
     entity_id: str,
@@ -77,7 +90,7 @@ async def test_sensor_proxy_survives_real_config_entry_reload(
 ) -> None:
     """A persisted sensor loads, tracks state, and preserves identity on reload."""
     persisted = IntegrationData(
-        logical_devices=(LogicalDevice(id=LOGICAL_DEVICE_ID, name="Water Pump"),),
+        logical_devices=(LogicalDevice(id=LOGICAL_DEVICE_ID),),
         proxies=(
             ProxyDefinition(
                 id=SENSOR_PROXY_ID,
@@ -114,6 +127,7 @@ async def test_sensor_proxy_survives_real_config_entry_reload(
         entry_id=CONFIG_ENTRY_ID,
     )
     entry.add_to_hass(hass)
+    _register_logical_device(hass, entry, "Water Pump")
 
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
@@ -172,7 +186,7 @@ async def test_binary_sensor_proxy_survives_real_config_entry_reload(
 ) -> None:
     """A binary sensor mirrors metadata and resumes tracking after reload."""
     persisted = IntegrationData(
-        logical_devices=(LogicalDevice(id=LOGICAL_DEVICE_ID, name="Water Pump"),),
+        logical_devices=(LogicalDevice(id=LOGICAL_DEVICE_ID),),
         proxies=(
             ProxyDefinition(
                 id=BINARY_SENSOR_PROXY_ID,
@@ -202,6 +216,7 @@ async def test_binary_sensor_proxy_survives_real_config_entry_reload(
         entry_id=CONFIG_ENTRY_ID,
     )
     entry.add_to_hass(hass)
+    _register_logical_device(hass, entry, "Water Pump")
 
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
@@ -281,9 +296,7 @@ async def test_enum_sensor_proxy_publishes_backing_options(
 ) -> None:
     """An enum proxy publishes the backing choices through the real runtime."""
     persisted = IntegrationData(
-        logical_devices=(
-            LogicalDevice(id=LOGICAL_DEVICE_ID, name="Solar Charge Controllers"),
-        ),
+        logical_devices=(LogicalDevice(id=LOGICAL_DEVICE_ID),),
         proxies=(
             ProxyDefinition(
                 id=ENUM_SENSOR_PROXY_ID,

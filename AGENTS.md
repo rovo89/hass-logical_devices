@@ -55,6 +55,8 @@ physical, software-defined, or virtual.
 - Persist definitions in a versioned Home Assistant `Store`; do not introduce a
   separate database.
 - Logical-device and proxy identities are generated UUIDs.
+- Persist logical-device identity only; Home Assistant's device registry is
+  authoritative for logical-device names and areas.
 - A proxy unique ID must not depend on its name, entity ID, backing entity, backing
   device, or logical-device display name.
 - Renaming or moving a logical device must preserve proxy identities.
@@ -128,7 +130,8 @@ Implemented:
 - Versioned storage models
 - Persistent logical-device definitions
 - Home Assistant device-registry creation, update, and removal
-- Native logical-device create, rename/move, and delete flow
+- Native logical-device create and delete flow, with Home Assistant's device registry
+  authoritative for names and areas
 - Persistent proxy definitions with stable identities
 - Manager-level proxy create, lookup, rename, rebind, and delete operations
 - Cascading proxy-definition, live-entity, entity-registry, and device-registry

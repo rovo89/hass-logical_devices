@@ -53,6 +53,64 @@ class FakeDeviceRegistry:
         self.removed.append(device_id)
 
 
+@dataclass
+class FakeMetadataDeviceEntry:
+    """Mutable logical-device metadata owned by Home Assistant."""
+
+    id: str
+    name: str | None
+    name_by_user: str | None = None
+    area_id: str | None = None
+
+
+class FakeMetadataDeviceRegistry:
+    """Create and resolve one logical device with native metadata."""
+
+    def __init__(self) -> None:
+        """Initialize an empty registry."""
+        self.identifier: tuple[str, str] | None = None
+        self.entry: FakeMetadataDeviceEntry | None = None
+
+    def async_get_device_by_identifier(
+        self,
+        identifier: tuple[str, str],
+        config_entry_id: str,
+    ) -> FakeMetadataDeviceEntry | None:
+        """Resolve the entry by its integration identity."""
+        if config_entry_id == "config-entry-id" and identifier == self.identifier:
+            return self.entry
+        return None
+
+    def async_get_or_create(
+        self,
+        *,
+        config_entry_id: str,
+        identifiers: set[tuple[str, str]],
+        manufacturer: str,
+        model: str,
+        name: str | None,
+    ) -> FakeMetadataDeviceEntry:
+        """Create the registry-owned metadata entry."""
+        assert config_entry_id == "config-entry-id"
+        assert manufacturer == "Logical Devices"
+        assert model == "Logical Device"
+        self.identifier = next(iter(identifiers))
+        self.entry = FakeMetadataDeviceEntry("registry-id", name)
+        return self.entry
+
+    def async_update_device(
+        self,
+        device_id: str,
+        *,
+        area_id: str | None,
+    ) -> FakeMetadataDeviceEntry | None:
+        """Assign native area metadata."""
+        if self.entry is None or device_id != self.entry.id:
+            return None
+        self.entry.area_id = area_id
+        return self.entry
+
+
 class FakeEntityRegistry:
     """Record proxy entity-registry removals."""
 
@@ -117,8 +175,8 @@ async def test_load_reconciles_every_stored_logical_device(tmp_path: Path) -> No
     hass = _hass(tmp_path)
     manager = LogicalDeviceManager(hass, "config-entry-id")
     devices = (
-        LogicalDevice("first-device", "First", "first-area"),
-        LogicalDevice("second-device", "Second"),
+        LogicalDevice("first-device"),
+        LogicalDevice("second-device"),
     )
     object.__setattr__(
         manager,
@@ -137,10 +195,57 @@ async def test_load_reconciles_every_stored_logical_device(tmp_path: Path) -> No
     ]
 
 
+async def test_create_persists_only_identity_and_registers_native_metadata(
+    tmp_path: Path,
+) -> None:
+    """Names and areas live only in Home Assistant's device registry."""
+    hass = _hass(tmp_path)
+    manager = LogicalDeviceManager(hass, "config-entry-id")
+    store = FakeStore()
+    object.__setattr__(manager, "_store", store)
+    registry = FakeMetadataDeviceRegistry()
+
+    with patch.object(dr, "async_get", return_value=registry):
+        logical_device = await manager.async_create("Water Pump", "utility")
+
+    assert store.saved == [
+        {
+            "logical_devices": [{"id": logical_device.id}],
+            "proxies": [],
+        }
+    ]
+    assert registry.identifier == (DOMAIN, logical_device.id)
+    assert registry.entry is not None
+    assert registry.entry.name == "Water Pump"
+    assert registry.entry.area_id == "utility"
+
+
+async def test_get_name_uses_native_user_name(tmp_path: Path) -> None:
+    """Logical-device presentation resolves from Home Assistant metadata."""
+    hass = _hass(tmp_path)
+    manager = LogicalDeviceManager(hass, "config-entry-id")
+    logical_device = LogicalDevice("device-id")
+    object.__setattr__(
+        manager,
+        "_data",
+        IntegrationData(logical_devices=(logical_device,)),
+    )
+    registry = FakeMetadataDeviceRegistry()
+    registry.identifier = (DOMAIN, logical_device.id)
+    registry.entry = FakeMetadataDeviceEntry(
+        "registry-id",
+        "Integration name",
+        name_by_user="User name",
+    )
+
+    with patch.object(dr, "async_get", return_value=registry):
+        assert manager.get_name(logical_device.id) == "User name"
+
+
 async def test_reload_preserves_stored_proxy_identity(tmp_path: Path) -> None:
     """Fresh managers reconstruct the same proxy identity across a reload boundary."""
     hass = _hass(tmp_path)
-    logical_device = LogicalDevice("device-id", "Device")
+    logical_device = LogicalDevice("device-id")
     proxy = _proxy("stable-proxy-id", logical_device.id, "sensor")
     stored = IntegrationData(
         logical_devices=(logical_device,),
@@ -166,8 +271,8 @@ async def test_delete_logical_device_cleans_up_live_proxy_lifecycle(
     """Deleting a device removes its proxy registry entries and reloads runtime."""
     hass = _hass(tmp_path)
     manager = LogicalDeviceManager(hass, "config-entry-id")
-    deleted_device = LogicalDevice("deleted-device", "Deleted")
-    retained_device = LogicalDevice("retained-device", "Retained")
+    deleted_device = LogicalDevice("deleted-device")
+    retained_device = LogicalDevice("retained-device")
     deleted_proxies = (
         _proxy("sensor-proxy", deleted_device.id, "sensor"),
         _proxy("binary-proxy", deleted_device.id, "binary_sensor"),
@@ -226,7 +331,7 @@ async def test_delete_empty_logical_device_does_not_reload_platforms(
     """Deleting a device without proxies does not perform a needless reload."""
     hass = _hass(tmp_path)
     manager = LogicalDeviceManager(hass, "config-entry-id")
-    logical_device = LogicalDevice("empty-device", "Empty")
+    logical_device = LogicalDevice("empty-device")
     object.__setattr__(
         manager,
         "_data",
@@ -260,7 +365,7 @@ async def test_rename_proxy_changes_only_name_and_preserves_identity(
     """Renaming persists a new name without changing identity or backing source."""
     hass = _hass(tmp_path)
     manager = LogicalDeviceManager(hass, "config-entry-id")
-    logical_device = LogicalDevice("device-id", "Device")
+    logical_device = LogicalDevice("device-id")
     original = _proxy("proxy-id", logical_device.id, "sensor")
     store = FakeStore()
     object.__setattr__(
@@ -298,7 +403,7 @@ async def test_rebind_proxy_changes_only_backing_reference(tmp_path: Path) -> No
     """Rebinding preserves proxy identity, name, platform, and device assignment."""
     hass = _hass(tmp_path)
     manager = LogicalDeviceManager(hass, "config-entry-id")
-    logical_device = LogicalDevice("device-id", "Device")
+    logical_device = LogicalDevice("device-id")
     original = _proxy("proxy-id", logical_device.id, "sensor")
     store = FakeStore()
     object.__setattr__(
@@ -337,7 +442,7 @@ async def test_delete_proxy_cleans_up_registry_and_runtime(tmp_path: Path) -> No
     """Deleting a proxy removes its definition, registry entry, and live runtime."""
     hass = _hass(tmp_path)
     manager = LogicalDeviceManager(hass, "config-entry-id")
-    logical_device = LogicalDevice("device-id", "Device")
+    logical_device = LogicalDevice("device-id")
     deleted = _proxy("deleted-proxy", logical_device.id, "sensor")
     retained = _proxy("retained-proxy", logical_device.id, "switch")
     store = FakeStore()
@@ -386,7 +491,7 @@ async def test_delete_proxy_without_registry_entry_still_reloads(
     """A missing registry entry does not prevent storage and runtime cleanup."""
     hass = _hass(tmp_path)
     manager = LogicalDeviceManager(hass, "config-entry-id")
-    logical_device = LogicalDevice("device-id", "Device")
+    logical_device = LogicalDevice("device-id")
     proxy = _proxy("proxy-id", logical_device.id, "sensor")
     store = FakeStore()
     object.__setattr__(

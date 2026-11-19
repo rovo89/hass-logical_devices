@@ -50,35 +50,14 @@ class LogicalDeviceManager:
         self, name: str, area_id: str | None = None
     ) -> LogicalDevice:
         """Create and register a logical device."""
-        logical_device = LogicalDevice(id=uuid4().hex, name=name, area_id=area_id)
+        logical_device = LogicalDevice(id=uuid4().hex)
         self._data = replace(
             self._data,
             logical_devices=(*self._data.logical_devices, logical_device),
         )
         await self._async_save()
-        self._register_device(logical_device)
+        self._register_device(logical_device, name=name, area_id=area_id)
         return logical_device
-
-    async def async_update(
-        self,
-        logical_device_id: str,
-        *,
-        name: str,
-        area_id: str | None,
-    ) -> LogicalDevice:
-        """Update a logical device without changing its identity."""
-        current = self.get(logical_device_id)
-        updated = replace(current, name=name, area_id=area_id)
-        self._data = replace(
-            self._data,
-            logical_devices=tuple(
-                updated if item.id == logical_device_id else item
-                for item in self._data.logical_devices
-            ),
-        )
-        await self._async_save()
-        self._register_device(updated)
-        return updated
 
     async def async_delete(self, logical_device_id: str) -> None:
         """Delete a logical device and all of its persisted and live proxies."""
@@ -126,6 +105,17 @@ class LogicalDeviceManager:
             if logical_device.id == logical_device_id:
                 return logical_device
         raise KeyError(logical_device_id)
+
+    def get_name(self, logical_device_id: str) -> str:
+        """Return a logical device's Home Assistant registry display name."""
+        self.get(logical_device_id)
+        entry = dr.async_get(self._hass).async_get_device_by_identifier(
+            (DOMAIN, logical_device_id),
+            self._config_entry_id,
+        )
+        if entry is None:
+            return logical_device_id
+        return entry.name_by_user or entry.name or logical_device_id
 
     async def async_create_proxy(
         self,
@@ -221,20 +211,28 @@ class LogicalDeviceManager:
         """Persist all definitions atomically."""
         await self._store.async_save(self._data.as_dict())
 
-    def _register_device(self, logical_device: LogicalDevice) -> dr.DeviceEntry:
+    def _register_device(
+        self,
+        logical_device: LogicalDevice,
+        *,
+        name: str | None = None,
+        area_id: str | None = None,
+    ) -> dr.DeviceEntry:
         """Create or reconcile a Home Assistant device registry entry."""
         registry = dr.async_get(self._hass)
+        if entry := registry.async_get_device_by_identifier(
+            (DOMAIN, logical_device.id),
+            self._config_entry_id,
+        ):
+            return entry
         entry = registry.async_get_or_create(
             config_entry_id=self._config_entry_id,
             identifiers={(DOMAIN, logical_device.id)},
             manufacturer=MANUFACTURER,
             model=MODEL,
-            name=logical_device.name,
+            name=name,
         )
-        updated_entry = registry.async_update_device(
-            entry.id,
-            area_id=logical_device.area_id,
-        )
+        updated_entry = registry.async_update_device(entry.id, area_id=area_id)
         if updated_entry is None:
             raise RuntimeError("device registry entry disappeared during update")
         return updated_entry

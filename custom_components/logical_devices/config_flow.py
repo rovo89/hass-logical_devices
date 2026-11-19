@@ -15,7 +15,6 @@ from .const import (
     ACTION_DELETE,
     ACTION_DELETE_PROXY,
     ACTION_REBIND_PROXY,
-    ACTION_RENAME,
     ACTION_RENAME_PROXY,
     CONF_ACTION,
     CONF_AREA_ID,
@@ -75,7 +74,6 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
         if manager.logical_devices:
             actions |= {
                 ACTION_CREATE_PROXY: "Create proxy",
-                ACTION_RENAME: "Rename or move logical device",
                 ACTION_DELETE: "Delete logical device",
             }
         if manager.proxies:
@@ -86,7 +84,6 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
             step = {
                 ACTION_CREATE: self.async_step_create,
                 ACTION_CREATE_PROXY: self.async_step_create_proxy,
-                ACTION_RENAME: self.async_step_rename,
                 ACTION_RENAME_PROXY: self.async_step_rename_proxy,
                 ACTION_REBIND_PROXY: self.async_step_rebind_proxy,
                 ACTION_DELETE_PROXY: self.async_step_delete_proxy,
@@ -259,29 +256,6 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
             errors=errors,
         )
 
-    async def async_step_rename(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Rename or move a logical device."""
-        manager = self.config_entry.runtime_data
-        if user_input is not None:
-            await manager.async_update(
-                user_input[CONF_DEVICE_ID],
-                name=user_input[CONF_NAME],
-                area_id=user_input.get(CONF_AREA_ID),
-            )
-            return self.async_create_entry(data={})
-        return self.async_show_form(
-            step_id="rename",
-            data_schema=probatio.Schema(
-                {
-                    probatio.Required(CONF_DEVICE_ID): self._device_selector(),
-                    probatio.Required(CONF_NAME): selector.TextSelector(),
-                    probatio.Optional(CONF_AREA_ID): selector.AreaSelector(),
-                }
-            ),
-        )
-
     async def async_step_delete(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -320,14 +294,22 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
 
     def _device_selector(self) -> selector.SelectSelector:
         """Return a selector containing integration-owned logical devices."""
+        device_names = self._logical_device_names()
         logical_devices = sorted(
             self.config_entry.runtime_data.logical_devices,
-            key=lambda device: (device.name.casefold(), device.name, device.id),
+            key=lambda device: (
+                device_names[device.id].casefold(),
+                device_names[device.id],
+                device.id,
+            ),
         )
         return selector.SelectSelector(
             selector.SelectSelectorConfig(
                 options=[
-                    selector.SelectOptionDict(value=device.id, label=device.name)
+                    selector.SelectOptionDict(
+                        value=device.id,
+                        label=device_names[device.id],
+                    )
                     for device in logical_devices
                 ],
                 mode=selector.SelectSelectorMode.DROPDOWN,
@@ -337,9 +319,10 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
     def _proxy_selector(self) -> selector.SelectSelector:
         """Return a selector containing integration-owned proxies."""
         manager = self.config_entry.runtime_data
+        device_names = self._logical_device_names()
         proxies_by_name = sorted(
             (
-                (manager.get(proxy.logical_device_id).name, proxy)
+                (device_names[proxy.logical_device_id], proxy)
                 for proxy in manager.proxies
             ),
             key=lambda item: (
@@ -362,6 +345,14 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
                 mode=selector.SelectSelectorMode.DROPDOWN,
             )
         )
+
+    def _logical_device_names(self) -> dict[str, str]:
+        """Resolve logical-device display names from Home Assistant's registry."""
+        manager = self.config_entry.runtime_data
+        return {
+            logical_device.id: manager.get_name(logical_device.id)
+            for logical_device in manager.logical_devices
+        }
 
     @staticmethod
     def _proxy_platform(entity_id: str) -> ProxyPlatform | None:

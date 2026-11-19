@@ -131,7 +131,6 @@ async def test_unload_returns_platform_unload_result(
     hass = _hass(tmp_path, config_entries)
     raw_entry = FakeEntry()
     entry = cast("LogicalDevicesConfigEntry", raw_entry)
-
     result = await async_unload_entry(hass, entry)
 
     assert result is unload_result

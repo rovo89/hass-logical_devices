@@ -75,7 +75,7 @@ def _entry(
 async def test_healthy_diagnostics_are_structural_and_redacted(tmp_path: Path) -> None:
     """Healthy diagnostics expose structure without identifiers or state data."""
     hass = _hass(tmp_path)
-    device = LogicalDevice("private-device-id", "Private pump", "private-area")
+    device = LogicalDevice("private-device-id")
     proxy = ProxyDefinition(
         id="private-proxy-id",
         logical_device_id=device.id,
@@ -180,7 +180,7 @@ async def test_diagnostics_report_registry_and_definition_problems(
 async def test_entity_id_only_unavailable_backing_is_reported(tmp_path: Path) -> None:
     """Entity-ID-only sources report availability without inventing registry data."""
     hass = _hass(tmp_path)
-    device = LogicalDevice("device-id", "Device")
+    device = LogicalDevice("device-id")
     proxy = ProxyDefinition(
         id="proxy-id",
         logical_device_id=device.id,

@@ -54,9 +54,8 @@ class FakeManager:
 
     def __init__(self) -> None:
         """Initialize a manager containing one logical device."""
-        self.logical_devices: tuple[LogicalDevice, ...] = (
-            LogicalDevice("device-id", "Pump"),
-        )
+        self.logical_devices: tuple[LogicalDevice, ...] = (LogicalDevice("device-id"),)
+        self.device_names: dict[str, str] = {"device-id": "Pump"}
         self.proxies: tuple[ProxyDefinition, ...] = (
             ProxyDefinition(
                 id="proxy-id",
@@ -78,6 +77,10 @@ class FakeManager:
             if logical_device_id == logical_device.id:
                 return logical_device
         raise KeyError(logical_device_id)
+
+    def get_name(self, logical_device_id: str) -> str:
+        """Return the configured device-registry display name."""
+        return self.device_names[logical_device_id]
 
     async def async_create_proxy(
         self,
@@ -199,13 +202,34 @@ async def test_create_proxy_action_routes_to_native_form(tmp_path: Path) -> None
     }
 
 
+async def test_management_menu_omits_native_device_edits(tmp_path: Path) -> None:
+    """Name and area edits are delegated to Home Assistant's device screen."""
+    _, flow, _, _ = _flow(tmp_path)
+
+    result = cast("dict[str, Any]", await flow.async_step_init())
+    schema = result["data_schema"]
+    action_selector = next(
+        field for key, field in schema.schema.items() if key.schema == CONF_ACTION
+    )
+
+    assert {option["value"] for option in action_selector.config["options"]} == {
+        "create",
+        "create_proxy",
+        "delete",
+        "rename_proxy",
+        "rebind_proxy",
+        "delete_proxy",
+    }
+
+
 async def test_create_proxy_sorts_logical_device_selector(tmp_path: Path) -> None:
     """The logical-device dropdown starts with the first sorted device."""
     _, flow, manager, _ = _flow(tmp_path)
     manager.logical_devices = (
-        LogicalDevice("device-z", "Zebra"),
-        LogicalDevice("device-a", "Alpaca"),
+        LogicalDevice("device-z"),
+        LogicalDevice("device-a"),
     )
+    manager.device_names = {"device-z": "Zebra", "device-a": "Alpaca"}
 
     result = cast("dict[str, Any]", await flow.async_step_create_proxy())
     schema = result["data_schema"]
@@ -310,9 +334,10 @@ async def test_rebind_proxy_sorts_by_device_then_entity(tmp_path: Path) -> None:
     """The proxy dropdown groups devices and sorts entities within each group."""
     _, flow, manager, _ = _flow(tmp_path)
     manager.logical_devices = (
-        LogicalDevice("water", "Water Pump"),
-        LogicalDevice("battery", "Battery Bank"),
+        LogicalDevice("water"),
+        LogicalDevice("battery"),
     )
+    manager.device_names = {"water": "Water Pump", "battery": "Battery Bank"}
     manager.proxies = (
         ProxyDefinition(
             "water-voltage",

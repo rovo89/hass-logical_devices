@@ -193,7 +193,8 @@ Logical Device does not delete or modify the helper.
 
 The MVP will provide:
 
-- UI-based logical-device creation, rename, area assignment, and deletion
+- UI-based logical-device creation and deletion, with native Home Assistant device
+  editing for names and areas
 - UI-based proxy creation, rename, source rebinding, and deletion
 - Stable logical-device and proxy identities across restarts and renames
 - Runtime changes without requiring a Home Assistant restart
@@ -222,7 +223,8 @@ Implemented:
 - Versioned Home Assistant storage models
 - Stable logical-device definitions
 - Logical-device entries in Home Assistant's device registry
-- Native logical-device create, rename/move, and delete flow
+- Native logical-device create and delete flow, with Home Assistant's device registry
+  authoritative for names and areas
 - Stable persistent proxy definitions
 - Manager-level proxy create, lookup, rename, rebind, and delete operations
 - Cascading proxy-definition, live-entity, and entity-registry cleanup with

@@ -11,9 +11,9 @@ from custom_components.logical_devices.models import (
 
 
 def test_storage_round_trip() -> None:
-    """Stored definitions round-trip without losing identity or area."""
+    """Stored definitions round-trip without losing identity."""
     data = IntegrationData(
-        logical_devices=(LogicalDevice("stable-id", "Water Pump", "utility"),),
+        logical_devices=(LogicalDevice("stable-id"),),
         proxies=(
             ProxyDefinition(
                 id="stable-proxy-id",
@@ -35,16 +35,15 @@ def test_storage_round_trip() -> None:
         None,
         {"logical_devices": "not-a-list"},
         {"logical_devices": [], "proxies": "not-a-list"},
-        {"logical_devices": [{"id": "", "name": "Pump"}]},
-        {"logical_devices": [{"id": "id", "name": ""}]},
+        {"logical_devices": [{"id": ""}]},
         {
             "logical_devices": [
-                {"id": "duplicate", "name": "One"},
-                {"id": "duplicate", "name": "Two"},
+                {"id": "duplicate"},
+                {"id": "duplicate"},
             ]
         },
         {
-            "logical_devices": [{"id": "device", "name": "Pump"}],
+            "logical_devices": [{"id": "device"}],
             "proxies": [
                 {
                     "id": "proxy",

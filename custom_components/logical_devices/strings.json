@@ -41,7 +41,6 @@
           "backing_entity_id": "Backing entity"
         }
       },
-      "rename": { "title": "Rename or move logical device" },
       "delete": {
         "title": "Delete logical device",
         "description": "{warning}"
