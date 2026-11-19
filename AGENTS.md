@@ -162,19 +162,21 @@ Implemented:
 - Native proxy-creation options flow with supported-domain filtering, registry
   identity capture, self-proxy rejection, and immediate runtime reload
 - Native identity-preserving proxy-rename options flow with immediate runtime reload
+- Native identity-preserving proxy source-rebinding flow with platform filtering,
+  registry identity capture, source validation, and immediate runtime reload
 - Python 3.14 Nix development shell and locked Python dependencies
 - Ruff, strict mypy, pytest, VS Code tasks, `nixd`, and `nixfmt`
 
 Not yet implemented:
 
-- Proxy source-rebinding and deletion options flows
+- Proxy deletion options flow
 - Dynamic entity-registry and runtime cleanup for individual proxy deletion
 - Backing-device label manager
 - Broad manager/config-flow/platform lifecycle tests
 - HACS metadata and release documentation
 
-The next intended milestone is proxy source rebinding in the options flow. Keep it
-incremental: do not combine rebind and delete management in one change.
+The next intended milestone is proxy deletion in the options flow, including dynamic
+entity-registry and runtime cleanup.
 
 ## Repository Layout
 

@@ -29,6 +29,18 @@
           "name": "New proxy name"
         }
       },
+      "rebind_proxy": {
+        "title": "Change proxy source",
+        "data": {
+          "proxy_id": "Proxy"
+        }
+      },
+      "rebind_proxy_source": {
+        "title": "Select new backing entity",
+        "data": {
+          "backing_entity_id": "Backing entity"
+        }
+      },
       "rename": { "title": "Rename or move logical device" },
       "delete": {
         "title": "Delete logical device",

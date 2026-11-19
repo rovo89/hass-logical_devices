@@ -11,6 +11,7 @@ from homeassistant.helpers import entity_registry as er
 from custom_components.logical_devices.config_flow import LogicalDevicesOptionsFlow
 from custom_components.logical_devices.const import (
     ACTION_CREATE_PROXY,
+    ACTION_REBIND_PROXY,
     ACTION_RENAME_PROXY,
     CONF_ACTION,
     CONF_BACKING_ENTITY_ID,
@@ -64,6 +65,7 @@ class FakeManager:
             ),
         )
         self.created: list[dict[str, Any]] = []
+        self.rebound: list[dict[str, Any]] = []
         self.renamed: list[tuple[str, str]] = []
 
     def get(self, logical_device_id: str) -> LogicalDevice:
@@ -95,6 +97,28 @@ class FakeManager:
     async def async_rename_proxy(self, proxy_id: str, *, name: str) -> None:
         """Record a proxy rename request."""
         self.renamed.append((proxy_id, name))
+
+    def get_proxy(self, proxy_id: str) -> ProxyDefinition:
+        """Return the configured proxy."""
+        if proxy_id == self.proxies[0].id:
+            return self.proxies[0]
+        raise KeyError(proxy_id)
+
+    async def async_rebind_proxy(
+        self,
+        proxy_id: str,
+        *,
+        backing_entity_id: str,
+        backing_entity_registry_id: str | None,
+    ) -> None:
+        """Record a proxy source-rebinding request."""
+        self.rebound.append(
+            {
+                "proxy_id": proxy_id,
+                "backing_entity_id": backing_entity_id,
+                "backing_entity_registry_id": backing_entity_registry_id,
+            }
+        )
 
 
 @dataclass
@@ -213,6 +237,72 @@ async def test_rename_proxy_preserves_selection_and_reloads(tmp_path: Path) -> N
     assert cast("dict[str, Any]", result)["type"] == "create_entry"
     assert manager.renamed == [("proxy-id", "Room temperature")]
     assert config_entries.reloads == ["config-entry-id"]
+
+
+async def test_rebind_proxy_uses_two_steps_and_persists_registry_identity(
+    tmp_path: Path,
+) -> None:
+    """Rebinding selects a proxy before accepting a same-platform source."""
+    _, flow, manager, config_entries = _flow(tmp_path)
+
+    select_proxy = await flow.async_step_init({CONF_ACTION: ACTION_REBIND_PROXY})
+    select_proxy_data = cast("dict[str, Any]", select_proxy)
+    assert select_proxy_data["type"] == "form"
+    assert select_proxy_data["step_id"] == "rebind_proxy"
+
+    select_source = await flow.async_step_rebind_proxy({CONF_PROXY_ID: "proxy-id"})
+    select_source_data = cast("dict[str, Any]", select_source)
+    assert select_source_data["type"] == "form"
+    assert select_source_data["step_id"] == "rebind_proxy_source"
+    assert select_source_data["data_schema"](
+        {CONF_BACKING_ENTITY_ID: "sensor.new_source"}
+    ) == {CONF_BACKING_ENTITY_ID: "sensor.new_source"}
+
+    registry = FakeEntityRegistry(FakeRegistryEntry("new-registry-id", "mqtt"))
+    with patch.object(er, "async_get", return_value=registry):
+        result = await flow.async_step_rebind_proxy_source(
+            {CONF_BACKING_ENTITY_ID: "sensor.new_source"}
+        )
+
+    assert cast("dict[str, Any]", result)["type"] == "create_entry"
+    assert manager.rebound == [
+        {
+            "proxy_id": "proxy-id",
+            "backing_entity_id": "sensor.new_source",
+            "backing_entity_registry_id": "new-registry-id",
+        }
+    ]
+    assert config_entries.reloads == ["config-entry-id"]
+
+
+@pytest.mark.parametrize(
+    ("backing_entity_id", "registry_entry"),
+    [
+        ("switch.wrong_domain", FakeRegistryEntry("registry-id", "mqtt")),
+        ("sensor.proxy", FakeRegistryEntry("registry-id", DOMAIN)),
+        ("sensor.missing", None),
+    ],
+)
+async def test_rebind_proxy_rejects_invalid_sources(
+    tmp_path: Path,
+    backing_entity_id: str,
+    registry_entry: FakeRegistryEntry | None,
+) -> None:
+    """Cross-domain, self-proxy, and missing rebind sources are rejected."""
+    _, flow, manager, config_entries = _flow(tmp_path)
+    await flow.async_step_rebind_proxy({CONF_PROXY_ID: "proxy-id"})
+    registry = FakeEntityRegistry(registry_entry)
+
+    with patch.object(er, "async_get", return_value=registry):
+        result = await flow.async_step_rebind_proxy_source(
+            {CONF_BACKING_ENTITY_ID: backing_entity_id}
+        )
+    result_data = cast("dict[str, Any]", result)
+
+    assert result_data["type"] == "form"
+    assert result_data["errors"] == {"base": "invalid_backing_entity"}
+    assert manager.rebound == []
+    assert config_entries.reloads == []
 
 
 @pytest.mark.parametrize(

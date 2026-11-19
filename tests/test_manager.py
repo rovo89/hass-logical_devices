@@ -234,3 +234,42 @@ async def test_rename_proxy_changes_only_name_and_preserves_identity(
             proxies=(renamed,),
         ).as_dict()
     )
+
+
+async def test_rebind_proxy_changes_only_backing_reference(tmp_path: Path) -> None:
+    """Rebinding preserves proxy identity, name, platform, and device assignment."""
+    hass = _hass(tmp_path)
+    manager = LogicalDeviceManager(hass, "config-entry-id")
+    logical_device = LogicalDevice("device-id", "Device")
+    original = _proxy("proxy-id", logical_device.id, "sensor")
+    store = FakeStore()
+    object.__setattr__(
+        manager,
+        "_data",
+        IntegrationData(
+            logical_devices=(logical_device,),
+            proxies=(original,),
+        ),
+    )
+    object.__setattr__(manager, "_store", store)
+
+    rebound = await manager.async_rebind_proxy(
+        original.id,
+        backing_entity_id="sensor.new_source",
+        backing_entity_registry_id="new-registry-id",
+    )
+
+    assert rebound.backing_entity_id == "sensor.new_source"
+    assert rebound.backing_entity_registry_id == "new-registry-id"
+    assert rebound.id == original.id
+    assert rebound.logical_device_id == original.logical_device_id
+    assert rebound.name == original.name
+    assert rebound.platform == original.platform
+    assert manager.proxies == (rebound,)
+    assert (
+        store.saved[-1]
+        == IntegrationData(
+            logical_devices=(logical_device,),
+            proxies=(rebound,),
+        ).as_dict()
+    )

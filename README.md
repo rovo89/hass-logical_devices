@@ -8,11 +8,10 @@ Repository: <https://forgejo.goldenranch.app/sarah/hass-logical_devices>
 
 > [!WARNING]
 > Logical Devices is in early development. The storage model and logical-device
-> management foundation plus all three initial proxy platforms, proxy creation, and
-> proxy renaming exist, but the remaining proxy-management operations are not
-> implemented yet. Do not install this repository on a production Home Assistant
-> instance unless you are prepared to test incomplete software and recover from
-> breaking changes.
+> management foundation plus all three initial proxy platforms, proxy creation,
+> renaming, and source rebinding exist, but proxy deletion is not implemented yet.
+> Do not install this repository on a production Home Assistant instance unless you
+> are prepared to test incomplete software and recover from breaking changes.
 
 ## Why Logical Devices?
 
@@ -194,12 +193,14 @@ Implemented:
 - Native proxy-creation form with supported-domain filtering, backing-registry
   identity capture, self-proxy rejection, and immediate runtime reload
 - Native identity-preserving proxy-rename form with immediate runtime reconciliation
+- Native identity-preserving proxy source-rebinding flow with platform filtering,
+  registry identity capture, source validation, and immediate runtime reconciliation
 - Reproducible Nix and Python development environment
 - Ruff, strict mypy, pytest, `nixd`, `nixfmt`, and shared VS Code tasks
 
 In progress or not yet implemented:
 
-- Proxy source-rebinding and deletion forms
+- Proxy deletion form
 - Dynamic cleanup for individually deleted proxies
 - Backing-device label reconciliation
 - HACS packaging and release artifacts
