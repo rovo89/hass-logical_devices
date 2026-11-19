@@ -1,0 +1,146 @@
+"""Resolve and monitor backing entities for proxy entities."""
+
+from collections.abc import Callable
+
+from homeassistant.core import (
+    CALLBACK_TYPE,
+    Event,
+    EventStateChangedData,
+    HomeAssistant,
+    State,
+    callback,
+)
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.event import (
+    async_track_entity_registry_updated_event,
+    async_track_state_change_event,
+)
+
+type StateUpdateCallback = Callable[[State | None], None]
+
+
+class BackingEntityResolver:
+    """Resolve a backing entity and maintain its event subscriptions."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        *,
+        entity_registry_id: str | None,
+        fallback_entity_id: str,
+        on_state_update: StateUpdateCallback,
+    ) -> None:
+        """Initialize a backing entity resolver."""
+        self._hass = hass
+        self._entity_registry_id = entity_registry_id
+        self._fallback_entity_id = fallback_entity_id
+        self._on_state_update = on_state_update
+        self._current_entity_id: str | None = None
+        self._current_state: State | None = None
+        self._registry_watch_entity_id = fallback_entity_id
+        self._remove_state_listener: CALLBACK_TYPE | None = None
+        self._remove_registry_listener: CALLBACK_TYPE | None = None
+        self._started = False
+
+    @property
+    def current_entity_id(self) -> str | None:
+        """Return the currently resolved backing entity ID."""
+        return self._current_entity_id
+
+    @property
+    def current_state(self) -> State | None:
+        """Return the latest backing state, or None when missing."""
+        return self._current_state
+
+    @callback
+    def async_start(self) -> None:
+        """Resolve the backing entity and start monitoring it."""
+        if self._started:
+            return
+        self._started = True
+        self._async_refresh_binding()
+
+    @callback
+    def async_rebind(
+        self,
+        *,
+        entity_registry_id: str | None,
+        fallback_entity_id: str,
+    ) -> None:
+        """Replace the backing reference and subscriptions."""
+        self._entity_registry_id = entity_registry_id
+        self._fallback_entity_id = fallback_entity_id
+        self._registry_watch_entity_id = fallback_entity_id
+        if self._started:
+            self._async_refresh_binding()
+
+    @callback
+    def async_stop(self) -> None:
+        """Remove all subscriptions. Calling this repeatedly is safe."""
+        if not self._started:
+            return
+        self._started = False
+        self._async_remove_listeners()
+        self._current_entity_id = None
+        self._current_state = None
+
+    @callback
+    def _async_refresh_binding(self) -> None:
+        """Resolve the source again and replace all subscriptions."""
+        self._async_remove_listeners()
+        resolved_entity_id = self._resolve_entity_id()
+        self._current_entity_id = resolved_entity_id
+        if resolved_entity_id is not None:
+            self._registry_watch_entity_id = resolved_entity_id
+            self._remove_state_listener = async_track_state_change_event(
+                self._hass,
+                resolved_entity_id,
+                self._async_state_changed,
+            )
+
+        self._remove_registry_listener = async_track_entity_registry_updated_event(
+            self._hass,
+            self._registry_watch_entity_id,
+            self._async_registry_updated,
+        )
+        self._set_current_state(
+            self._hass.states.get(resolved_entity_id)
+            if resolved_entity_id is not None
+            else None
+        )
+
+    @callback
+    def _async_state_changed(self, event: Event[EventStateChangedData]) -> None:
+        """Handle a backing entity state change."""
+        self._set_current_state(event.data["new_state"])
+
+    @callback
+    def _async_registry_updated(
+        self, _event: Event[er.EventEntityRegistryUpdatedData]
+    ) -> None:
+        """Resolve again after the backing registry entry changes."""
+        self._async_refresh_binding()
+
+    @callback
+    def _set_current_state(self, state: State | None) -> None:
+        """Store and publish the latest backing state."""
+        self._current_state = state
+        self._on_state_update(state)
+
+    @callback
+    def _resolve_entity_id(self) -> str | None:
+        """Resolve the registry identity, or use an entity-ID-only binding."""
+        if self._entity_registry_id is None:
+            return self._fallback_entity_id
+        registry_entry = er.async_get(self._hass).async_get(self._entity_registry_id)
+        return registry_entry.entity_id if registry_entry is not None else None
+
+    @callback
+    def _async_remove_listeners(self) -> None:
+        """Remove current state and registry subscriptions."""
+        if self._remove_state_listener is not None:
+            self._remove_state_listener()
+            self._remove_state_listener = None
+        if self._remove_registry_listener is not None:
+            self._remove_registry_listener()
+            self._remove_registry_listener = None

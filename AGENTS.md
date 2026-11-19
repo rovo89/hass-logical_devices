@@ -149,29 +149,30 @@ Implemented:
 - Persistent proxy definitions with stable identities
 - Manager-level proxy create, lookup, rebind, and delete operations
 - Cascading removal of proxy definitions when a logical device is deleted
+- Registry-aware backing entity resolution, rename tracking, state subscriptions,
+  rebinding, and idempotent cleanup
 - Python 3.14 Nix development shell and locked Python dependencies
 - Ruff, strict mypy, pytest, VS Code tasks, `nixd`, and `nixfmt`
 
 Not yet implemented:
 
 - Runtime proxy entities or platform modules
-- Event-driven backing-state resolver
 - Proxy CRUD in the options flow
 - Entity-registry cleanup for live proxies
-- Backing entity rename handling
 - Backing-device label manager
 - Broad manager/config-flow/platform lifecycle tests
 - HACS metadata and release documentation
 
-The next intended milestone is the live proxy entity foundation and event-driven
-backing-state subscription. Keep it incremental: establish and test shared lifecycle
-behavior before implementing all three platforms.
+The next intended milestone is a live sensor proxy entity built on the backing entity
+resolver. Keep it incremental: prove one platform's runtime lifecycle before
+implementing binary sensors and switches.
 
 ## Repository Layout
 
 ```text
 custom_components/logical_devices/
   __init__.py       Config-entry setup and unload
+  backing_entity.py Registry-aware backing resolution and event subscriptions
   config_flow.py    Initial setup and temporary native management UI
   const.py          Integration constants
   manager.py        Logical-device and proxy-definition lifecycle

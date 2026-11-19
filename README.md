@@ -180,15 +180,15 @@ Implemented:
 - Stable persistent proxy definitions
 - Manager-level proxy create, lookup, rebind, and delete operations
 - Cascading proxy-definition removal with logical-device deletion
+- Registry-aware backing entity resolution, rename tracking, state subscriptions,
+  rebinding, and idempotent cleanup
 - Reproducible Nix and Python development environment
 - Ruff, strict mypy, pytest, `nixd`, `nixfmt`, and shared VS Code tasks
 
 In progress or not yet implemented:
 
 - Live sensor, binary-sensor, and switch proxy entities
-- Event-driven backing-state subscriptions
 - Proxy management forms
-- Backing entity rename and disappearance handling
 - Runtime entity cleanup and registry reconciliation
 - Backing-device label reconciliation
 - HACS packaging and release artifacts
