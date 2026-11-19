@@ -212,7 +212,8 @@ Implemented:
 Deferred or not yet implemented:
 
 - Backing-device label reconciliation (deferred)
-- Broad end-to-end tests using a fully initialized Home Assistant runtime
+- Full-runtime lifecycle coverage beyond the persisted-sensor happy path, including
+  binary-sensor, switch, and management-flow scenarios
 - Release packaging and marketplace distribution (deferred during dogfooding)
 
 See the [issue tracker](https://forgejo.goldenranch.app/sarah/hass-logical_devices/issues)
@@ -375,9 +376,15 @@ custom_components/logical_devices/
 ├── switch.py
 └── translations/
 tests/
+├── conftest.py
+├── test_runtime.py
+└── test_*.py
 .vscode/
+.envrc
 AGENTS.md
 flake.nix
+flake.lock
+LICENSE
 pyproject.toml
 uv.lock
 ```

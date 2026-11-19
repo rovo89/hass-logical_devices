@@ -13,8 +13,9 @@ HACS distribution are deferred during dogfooding.
 The central invariant is:
 
 > Logical devices own proxy entities. Proxy entities reference backing entities.
-> Backing devices are never assigned to logical devices; they are only labeled when
-> their entities are used.
+> Backing devices are never assigned to logical devices. After managed labeling is
+> implemented, referenced backing devices will receive only the integration-owned
+> label described below.
 
 End users must be able to manage the integration entirely through the Home Assistant
 UI. Do not require YAML, Python, templates, or an external service.
@@ -180,7 +181,8 @@ Implemented:
 Not yet implemented:
 
 - Backing-device label manager (deferred)
-- Broad end-to-end tests using a fully initialized Home Assistant runtime
+- Full-runtime lifecycle coverage beyond the persisted-sensor happy path, including
+  binary-sensor, switch, and management-flow scenarios
 - Release packaging, GitHub mirroring, and HACS distribution (deferred)
 
 There is no fixed feature milestone during dogfooding. Prioritize concrete findings
@@ -204,11 +206,16 @@ custom_components/logical_devices/
   manifest.json     Home Assistant integration manifest
   strings.json      Source UI strings
   translations/     Localized UI strings
-tests/               Automated tests
+tests/
+  conftest.py        Official Home Assistant pytest harness configuration
+  test_runtime.py    Full-runtime persisted-sensor lifecycle coverage
+  test_*.py          Focused unit and lifecycle tests
 flake.nix            Canonical development shell and Nix checks
+flake.lock           Locked Nix inputs
 pyproject.toml       Python dependencies and tool configuration
 uv.lock              Locked Python environment
 .vscode/             Shared editor recommendations, settings, and tasks
+LICENSE              Apache License 2.0
 ```
 
 Do not treat these conceptual boundaries as a mandate for needless abstractions.
@@ -297,8 +304,9 @@ installed source as the exact-version authority.
 - Prefer observable behavior over private implementation details.
 - Run focused tests while iterating, then the complete verification suite before
   committing.
-- The coverage target in `pyproject.toml` is aspirational until lifecycle fixtures are
-  established; do not lower it merely to make an incomplete test suite appear green.
+- The coverage target in `pyproject.toml` remains aspirational during dogfooding and
+  is not part of the normal check command yet; do not lower it merely to make an
+  incomplete test suite appear green.
 
 ## Change Discipline
 
