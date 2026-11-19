@@ -1,0 +1,207 @@
+"""Tests for privacy-preserving Logical Devices diagnostics."""
+
+import json
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, cast
+from unittest.mock import Mock, patch
+
+from homeassistant.components.diagnostics import REDACTED
+from homeassistant.const import STATE_UNAVAILABLE
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+
+from custom_components.logical_devices.diagnostics import (
+    async_get_config_entry_diagnostics,
+)
+from custom_components.logical_devices.models import LogicalDevice, ProxyDefinition
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from custom_components.logical_devices import LogicalDevicesConfigEntry
+
+
+@dataclass
+class FakeRegistryEntry:
+    """Minimal backing entity-registry entry."""
+
+    entity_id: str
+
+
+class FakeEntityRegistry:
+    """Resolve configured proxy and backing registry identities."""
+
+    def __init__(
+        self,
+        *,
+        proxy_entity_ids: dict[tuple[str, str, str], str] | None = None,
+        backing_entries: dict[str, FakeRegistryEntry] | None = None,
+    ) -> None:
+        """Initialize registry fixtures."""
+        self.proxy_entity_ids = proxy_entity_ids or {}
+        self.backing_entries = backing_entries or {}
+
+    def async_get_entity_id(
+        self,
+        domain: str,
+        platform: str,
+        unique_id: str,
+    ) -> str | None:
+        """Return a proxy entity ID by stable registry identity."""
+        return self.proxy_entity_ids.get((domain, platform, unique_id))
+
+    def async_get(self, registry_id: str) -> FakeRegistryEntry | None:
+        """Return a backing registry entry by UUID."""
+        return self.backing_entries.get(registry_id)
+
+
+def _hass(tmp_path: Path) -> HomeAssistant:
+    """Create a minimal Home Assistant instance."""
+    return HomeAssistant(str(tmp_path))
+
+
+def _entry(
+    logical_devices: tuple[LogicalDevice, ...],
+    proxies: tuple[ProxyDefinition, ...],
+) -> LogicalDevicesConfigEntry:
+    """Create a typed config-entry stand-in with runtime definitions."""
+    manager = Mock(logical_devices=logical_devices, proxies=proxies)
+    return cast(
+        "LogicalDevicesConfigEntry",
+        Mock(runtime_data=manager, version=1),
+    )
+
+
+async def test_healthy_diagnostics_are_structural_and_redacted(tmp_path: Path) -> None:
+    """Healthy diagnostics expose structure without identifiers or state data."""
+    hass = _hass(tmp_path)
+    device = LogicalDevice("private-device-id", "Private pump", "private-area")
+    proxy = ProxyDefinition(
+        id="private-proxy-id",
+        logical_device_id=device.id,
+        name="Private voltage",
+        platform="sensor",
+        backing_entity_id="sensor.private_voltage",
+        backing_entity_registry_id="private-backing-registry-id",
+    )
+    hass.states.async_set(
+        "sensor.private_voltage",
+        "118.27",
+        {"private_attribute": "private-value"},
+    )
+    registry = FakeEntityRegistry(
+        proxy_entity_ids={
+            ("sensor", "logical_devices", proxy.id): "sensor.private_proxy"
+        },
+        backing_entries={
+            "private-backing-registry-id": FakeRegistryEntry("sensor.private_voltage")
+        },
+    )
+
+    with patch.object(er, "async_get", return_value=registry):
+        diagnostics = await async_get_config_entry_diagnostics(
+            hass,
+            _entry((device,), (proxy,)),
+        )
+
+    assert diagnostics["logical_device_count"] == 1
+    assert diagnostics["proxy_count"] == 1
+    assert diagnostics["proxy_platform_counts"] == {
+        "binary_sensor": 0,
+        "sensor": 1,
+        "switch": 0,
+    }
+    proxy_diagnostics = diagnostics["proxies"][0]
+    assert proxy_diagnostics["proxy_id"] == REDACTED
+    assert proxy_diagnostics["logical_device_id"] == REDACTED
+    assert proxy_diagnostics["proxy_entity_id"] == REDACTED
+    assert proxy_diagnostics["resolved_backing_entity_id"] == REDACTED
+    assert proxy_diagnostics["logical_device_exists"]
+    assert proxy_diagnostics["proxy_registry_entry_exists"]
+    assert proxy_diagnostics["backing_registry_entry_exists"]
+    assert proxy_diagnostics["backing_entity_exists"]
+    assert proxy_diagnostics["backing_available"]
+    assert proxy_diagnostics["backing_domain_matches"]
+    assert proxy_diagnostics["warnings"] == []
+
+    serialized = json.dumps(diagnostics)
+    for private_value in (
+        "private-device-id",
+        "Private pump",
+        "private-area",
+        "private-proxy-id",
+        "Private voltage",
+        "sensor.private_voltage",
+        "private-backing-registry-id",
+        "sensor.private_proxy",
+        "118.27",
+        "private_attribute",
+        "private-value",
+    ):
+        assert private_value not in serialized
+
+
+async def test_diagnostics_report_registry_and_definition_problems(
+    tmp_path: Path,
+) -> None:
+    """Structural inconsistencies produce explicit warning codes."""
+    hass = _hass(tmp_path)
+    proxy = ProxyDefinition(
+        id="proxy-id",
+        logical_device_id="missing-device-id",
+        name="Broken",
+        platform="sensor",
+        backing_entity_id="switch.wrong_domain",
+        backing_entity_registry_id="missing-registry-id",
+    )
+
+    with patch.object(er, "async_get", return_value=FakeEntityRegistry()):
+        diagnostics = await async_get_config_entry_diagnostics(
+            hass,
+            _entry((), (proxy,)),
+        )
+
+    proxy_diagnostics = diagnostics["proxies"][0]
+    assert not proxy_diagnostics["logical_device_exists"]
+    assert not proxy_diagnostics["proxy_registry_entry_exists"]
+    assert not proxy_diagnostics["backing_registry_entry_exists"]
+    assert not proxy_diagnostics["backing_entity_exists"]
+    assert not proxy_diagnostics["backing_available"]
+    assert not proxy_diagnostics["backing_domain_matches"]
+    assert proxy_diagnostics["warnings"] == [
+        "missing_logical_device",
+        "missing_proxy_registry_entry",
+        "missing_backing_registry_entry",
+        "missing_backing_entity",
+        "backing_domain_mismatch",
+    ]
+
+
+async def test_entity_id_only_unavailable_backing_is_reported(tmp_path: Path) -> None:
+    """Entity-ID-only sources report availability without inventing registry data."""
+    hass = _hass(tmp_path)
+    device = LogicalDevice("device-id", "Device")
+    proxy = ProxyDefinition(
+        id="proxy-id",
+        logical_device_id=device.id,
+        name="Source",
+        platform="sensor",
+        backing_entity_id="sensor.source",
+    )
+    hass.states.async_set("sensor.source", STATE_UNAVAILABLE)
+    registry = FakeEntityRegistry(
+        proxy_entity_ids={("sensor", "logical_devices", proxy.id): "sensor.proxy"}
+    )
+
+    with patch.object(er, "async_get", return_value=registry):
+        diagnostics = await async_get_config_entry_diagnostics(
+            hass,
+            _entry((device,), (proxy,)),
+        )
+
+    proxy_diagnostics = diagnostics["proxies"][0]
+    assert not proxy_diagnostics["backing_registry_id_stored"]
+    assert proxy_diagnostics["backing_registry_entry_exists"] is None
+    assert proxy_diagnostics["backing_entity_exists"]
+    assert not proxy_diagnostics["backing_available"]
+    assert proxy_diagnostics["warnings"] == ["backing_unavailable"]

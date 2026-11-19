@@ -170,6 +170,7 @@ Implemented:
   cleanup that preserves backing entities and parent logical devices
 - Config-entry setup, failure cleanup, platform forwarding, unload, stored-device
   reconciliation, and reload identity tests
+- Privacy-preserving config-entry diagnostics for proxy and registry health
 - Python 3.14 Nix development shell and locked Python dependencies
 - Ruff, strict mypy, pytest, VS Code tasks, `nixd`, and `nixfmt`
 
@@ -191,6 +192,7 @@ custom_components/logical_devices/
   binary_sensor.py  Live binary-sensor proxy platform
   config_flow.py    Initial setup and temporary native management UI
   const.py          Integration constants
+  diagnostics.py    Redacted config-entry structural diagnostics
   manager.py        Logical-device and proxy-definition lifecycle
   models.py         Strict persistent models and validation
   sensor.py         Live sensor proxy platform

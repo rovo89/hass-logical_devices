@@ -1,0 +1,128 @@
+"""Diagnostics support for Logical Devices."""
+
+from collections import Counter
+from typing import TYPE_CHECKING, Any
+
+from homeassistant.components.diagnostics import REDACTED
+from homeassistant.const import STATE_UNAVAILABLE
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+
+from .const import DOMAIN
+from .manager import STORAGE_VERSION
+
+if TYPE_CHECKING:
+    from . import LogicalDevicesConfigEntry
+    from .models import ProxyDefinition
+
+
+async def async_get_config_entry_diagnostics(
+    hass: HomeAssistant,
+    entry: LogicalDevicesConfigEntry,
+) -> dict[str, Any]:
+    """Return privacy-preserving structural diagnostics for a config entry."""
+    manager = entry.runtime_data
+    logical_device_ids = {device.id for device in manager.logical_devices}
+    entity_registry = er.async_get(hass)
+    platform_counts = Counter(proxy.platform for proxy in manager.proxies)
+
+    return {
+        "config_entry_version": entry.version,
+        "storage_version": STORAGE_VERSION,
+        "logical_device_count": len(manager.logical_devices),
+        "proxy_count": len(manager.proxies),
+        "proxy_platform_counts": {
+            "binary_sensor": platform_counts["binary_sensor"],
+            "sensor": platform_counts["sensor"],
+            "switch": platform_counts["switch"],
+        },
+        "proxies": [
+            _proxy_diagnostics(
+                hass,
+                entity_registry,
+                proxy,
+                logical_device_ids,
+                index=index,
+            )
+            for index, proxy in enumerate(manager.proxies)
+        ],
+    }
+
+
+def _proxy_diagnostics(
+    hass: HomeAssistant,
+    entity_registry: er.EntityRegistry,
+    proxy: ProxyDefinition,
+    logical_device_ids: set[str],
+    *,
+    index: int,
+) -> dict[str, Any]:
+    """Return redacted structural health for one proxy definition."""
+    proxy_entity_id = entity_registry.async_get_entity_id(
+        proxy.platform,
+        DOMAIN,
+        proxy.id,
+    )
+    backing_registry_entry = (
+        entity_registry.async_get(proxy.backing_entity_registry_id)
+        if proxy.backing_entity_registry_id is not None
+        else None
+    )
+    resolved_backing_entity_id = (
+        backing_registry_entry.entity_id
+        if backing_registry_entry is not None
+        else (
+            proxy.backing_entity_id
+            if proxy.backing_entity_registry_id is None
+            else None
+        )
+    )
+    backing_state = (
+        hass.states.get(resolved_backing_entity_id)
+        if resolved_backing_entity_id is not None
+        else None
+    )
+    warnings: list[str] = []
+
+    if proxy.logical_device_id not in logical_device_ids:
+        warnings.append("missing_logical_device")
+    if proxy_entity_id is None:
+        warnings.append("missing_proxy_registry_entry")
+    if proxy.backing_entity_registry_id is not None and backing_registry_entry is None:
+        warnings.append("missing_backing_registry_entry")
+    if resolved_backing_entity_id is None or backing_state is None:
+        warnings.append("missing_backing_entity")
+    elif backing_state.state == STATE_UNAVAILABLE:
+        warnings.append("backing_unavailable")
+    if (resolved_backing_entity_id or proxy.backing_entity_id).partition(".")[
+        0
+    ] != proxy.platform:
+        warnings.append("backing_domain_mismatch")
+
+    return {
+        "index": index,
+        "proxy_id": REDACTED,
+        "platform": proxy.platform,
+        "logical_device_id": REDACTED,
+        "logical_device_exists": proxy.logical_device_id in logical_device_ids,
+        "proxy_registry_entry_exists": proxy_entity_id is not None,
+        "proxy_entity_id": REDACTED if proxy_entity_id is not None else None,
+        "backing_registry_id_stored": proxy.backing_entity_registry_id is not None,
+        "backing_registry_entry_exists": (
+            backing_registry_entry is not None
+            if proxy.backing_entity_registry_id is not None
+            else None
+        ),
+        "resolved_backing_entity_id": (
+            REDACTED if resolved_backing_entity_id is not None else None
+        ),
+        "backing_entity_exists": backing_state is not None,
+        "backing_available": (
+            backing_state is not None and backing_state.state != STATE_UNAVAILABLE
+        ),
+        "backing_domain_matches": (
+            (resolved_backing_entity_id or proxy.backing_entity_id).partition(".")[0]
+            == proxy.platform
+        ),
+        "warnings": warnings,
+    }

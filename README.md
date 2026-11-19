@@ -202,6 +202,7 @@ Implemented:
   cleanup that preserves backing entities and parent logical devices
 - Config-entry setup, failure cleanup, platform forwarding, unload, stored-device
   reconciliation, and reload identity tests
+- Privacy-preserving config-entry diagnostics for proxy and registry health
 - Reproducible Nix and Python development environment
 - Ruff, strict mypy, pytest, `nixd`, `nixfmt`, and shared VS Code tasks
 
@@ -358,6 +359,7 @@ custom_components/logical_devices/
 ├── binary_sensor.py
 ├── config_flow.py
 ├── const.py
+├── diagnostics.py
 ├── manager.py
 ├── manifest.json
 ├── models.py
