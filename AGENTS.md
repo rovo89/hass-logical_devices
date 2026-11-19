@@ -133,7 +133,7 @@ Automatic backing-device labeling is required before the MVP is complete.
 - A dedicated management panel is deferred until the backend lifecycle is proven.
 - Keep managers independent of the temporary options-flow UI so a future WebSocket
   API and panel can replace it cleanly.
-- Device deletion must require explicit confirmation.
+- Logical-device and proxy deletion must require explicit confirmation.
 - UI copy may show backing device information for identification, but must never imply
   that the backing device is assigned to a logical device.
 
@@ -154,7 +154,7 @@ Implemented:
   rebinding, and idempotent cleanup
 - Config-entry forwarding and unloading for all three initial proxy platforms
 - Live sensor proxies with stable identity, logical-device association, state and
-  metadata mirroring, availability, and subscription cleanup
+  unit and device-class mirroring, availability, and subscription cleanup
 - Live binary-sensor proxies with stable identity, logical-device association, state
   and device-class mirroring, availability, and subscription cleanup
 - Live switch proxies with stable identity, logical-device association, state and
@@ -171,6 +171,7 @@ Implemented:
 
 Not yet implemented:
 
+- Sensor state-class mirroring
 - Backing-device label manager
 - Broad manager/config-flow/platform lifecycle tests
 - HACS metadata and release documentation
@@ -229,10 +230,10 @@ nix flake check path:.
 Use `uv run ruff format .` to format Python. Use `nixfmt flake.nix` to format the
 flake. The default VS Code build task runs non-mutating project checks.
 
-The project currently targets Home Assistant 2026.11 and Python 3.14. Before changing
-Home Assistant versions or using uncertain APIs, verify them against the installed
-Home Assistant source and current official developer documentation. Prefer installed
-source as the exact-version authority.
+The project currently targets Home Assistant 2026.11.2 and Python 3.14. Before
+changing Home Assistant versions or using uncertain APIs, verify them against the
+installed Home Assistant source and current official developer documentation. Prefer
+installed source as the exact-version authority.
 
 ## Python and Type-Checking Standards
 

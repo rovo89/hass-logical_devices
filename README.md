@@ -185,7 +185,7 @@ Implemented:
 - Registry-aware backing entity resolution, rename tracking, state subscriptions,
   rebinding, and idempotent cleanup
 - Live sensor proxies with stable identities, logical-device association, mirrored
-  state and metadata, availability, and unload cleanup
+  native value, unit, device class, availability, and unload cleanup
 - Live binary-sensor proxies with stable identities, logical-device association,
   mirrored state and device class, availability, and unload cleanup
 - Live switch proxies with stable identities, logical-device association, mirrored
@@ -202,6 +202,7 @@ Implemented:
 
 In progress or not yet implemented:
 
+- Sensor state-class mirroring
 - Backing-device label reconciliation
 - HACS packaging and release artifacts
 
@@ -223,8 +224,9 @@ For development testing, clone the repository and link or copy
 Restart Home Assistant after initially installing the custom integration, then add
 **Logical Devices** from **Settings → Devices & services → Add integration**.
 
-The current integration can create and manage logical-device definitions, but it does
-not yet expose live proxy entities.
+The current integration supports logical-device and proxy CRUD through its Configure
+dialog and exposes live sensor, binary-sensor, and switch proxies. Backing-device
+labeling and supported release packaging remain incomplete.
 
 ## Development
 
@@ -236,7 +238,7 @@ not yet expose live proxy entities.
 
 Python is supplied by the flake. A global Python installation is not required.
 
-The current development target is Home Assistant 2026.11 on Python 3.14.
+The current development target is Home Assistant 2026.11.2 on Python 3.14.
 
 ### Set Up the Environment
 
@@ -288,13 +290,13 @@ The backend is intentionally separated from the temporary management UI:
 
 ```text
 Config entry
-└── LogicalDeviceManager
-    ├── Versioned storage
-    ├── Logical-device lifecycle
-    ├── Proxy-definition lifecycle
-    ├── Proxy platform entities            (planned)
-    ├── Backing entity resolver            (planned)
-    └── Backing-device label reconciler    (planned)
+├── LogicalDeviceManager
+│   ├── Versioned storage
+│   ├── Logical-device lifecycle
+│   └── Proxy-definition lifecycle
+├── Sensor, binary-sensor, and switch platforms
+│   └── Backing entity resolver
+└── Backing-device label reconciler        (planned)
 ```
 
 The project uses one singleton Home Assistant config entry. Logical devices and
@@ -315,12 +317,16 @@ For the complete engineering invariants and agent workflow, see
 ```text
 custom_components/logical_devices/
 ├── __init__.py
+├── backing_entity.py
+├── binary_sensor.py
 ├── config_flow.py
 ├── const.py
 ├── manager.py
 ├── manifest.json
 ├── models.py
+├── sensor.py
 ├── strings.json
+├── switch.py
 └── translations/
 tests/
 .vscode/
