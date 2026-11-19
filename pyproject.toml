@@ -12,6 +12,7 @@ dev = [
   "pytest>=8.4.2",
   "pytest-asyncio>=1.2.0",
   "pytest-cov>=7.0.0",
+  "pytest-homeassistant>=2026.11.2",
   "ruff>=0.14.5",
 ]
 
@@ -29,7 +30,12 @@ plugins = []
 warn_unreachable = true
 
 [[tool.mypy.overrides]]
-module = ["voluptuous", "voluptuous.*"]
+module = [
+  "pytest_homeassistant",
+  "pytest_homeassistant.*",
+  "voluptuous",
+  "voluptuous.*",
+]
 ignore_missing_imports = true
 
 [tool.ruff]

@@ -171,6 +171,8 @@ Implemented:
   cleanup that preserves backing entities and parent logical devices
 - Config-entry setup, failure cleanup, platform forwarding, unload, stored-device
   reconciliation, and reload identity tests
+- Official Home Assistant pytest harness with a full persisted-sensor setup,
+  state-update, unload, reload, registry, and identity lifecycle test
 - Privacy-preserving config-entry diagnostics for proxy and registry health
 - Python 3.14 Nix development shell and locked Python dependencies
 - Ruff, strict mypy, pytest, VS Code tasks, `nixd`, and `nixfmt`

@@ -111,8 +111,9 @@ class LogicalDeviceManager:
                 entity_registry.async_remove(entity_id)
 
         device_registry = dr.async_get(self._hass)
-        if entry := device_registry.async_get_device(
-            identifiers={(DOMAIN, logical_device_id)}
+        if entry := device_registry.async_get_device_by_identifier(
+            (DOMAIN, logical_device_id),
+            self._config_entry_id,
         ):
             device_registry.async_remove_device(entry.id)
 

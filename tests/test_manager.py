@@ -35,11 +35,16 @@ class FakeDeviceRegistry:
         self.logical_device_id = logical_device_id
         self.removed: list[str] = []
 
-    def async_get_device(
-        self, *, identifiers: set[tuple[str, str]]
+    def async_get_device_by_identifier(
+        self,
+        identifier: tuple[str, str],
+        config_entry_id: str,
     ) -> FakeDeviceEntry | None:
         """Return the configured logical-device entry."""
-        if identifiers == {(DOMAIN, self.logical_device_id)}:
+        if (
+            identifier == (DOMAIN, self.logical_device_id)
+            and config_entry_id == "config-entry-id"
+        ):
             return FakeDeviceEntry("device-registry-id")
         return None
 
