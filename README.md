@@ -4,7 +4,7 @@ Logical Devices is a custom integration for [Home Assistant](https://www.home-as
 that creates stable, user-defined devices composed of proxy entities backed by
 existing Home Assistant entities.
 
-Repository: <https://forgejo.goldenranch.app/sarah/logical_devices>
+Repository: <https://forgejo.goldenranch.app/sarah/hass-logical_devices>
 
 > [!WARNING]
 > Logical Devices is in early development. The storage model and logical-device
@@ -196,7 +196,7 @@ In progress or not yet implemented:
 - Backing-device label reconciliation
 - HACS packaging and release artifacts
 
-See the [issue tracker](https://forgejo.goldenranch.app/sarah/logical_devices/issues)
+See the [issue tracker](https://forgejo.goldenranch.app/sarah/hass-logical_devices/issues)
 for active work and planned milestones.
 
 ## Installation
@@ -234,8 +234,8 @@ The current development target is Home Assistant 2026.11 on Python 3.14.
 Clone the canonical repository:
 
 ```bash
-git clone https://forgejo.goldenranch.app/sarah/logical_devices.git
-cd logical_devices
+git clone https://forgejo.goldenranch.app/sarah/hass-logical_devices.git
+cd hass-logical_devices
 ```
 
 Enter the development shell and create the locked Python environment:
@@ -324,7 +324,7 @@ uv.lock
 ## Contributing
 
 Bug reports, design discussions, and focused contributions are welcome through the
-[Forgejo issue tracker](https://forgejo.goldenranch.app/sarah/logical_devices/issues).
+[Forgejo issue tracker](https://forgejo.goldenranch.app/sarah/hass-logical_devices/issues).
 
 Before submitting a change:
 
