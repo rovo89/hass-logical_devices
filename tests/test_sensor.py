@@ -150,6 +150,6 @@ async def test_removal_stops_backing_updates(tmp_path: Path) -> None:
     assert write_state.call_count == write_count
 
 
-def test_sensor_is_the_only_forwarded_platform() -> None:
-    """The runtime milestone forwards only the implemented sensor platform."""
-    assert PLATFORMS == (Platform.SENSOR,)
+def test_implemented_platforms_are_forwarded() -> None:
+    """Config entry setup forwards both implemented proxy platforms."""
+    assert PLATFORMS == (Platform.BINARY_SENSOR, Platform.SENSOR)

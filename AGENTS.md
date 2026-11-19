@@ -151,24 +151,26 @@ Implemented:
 - Cascading removal of proxy definitions when a logical device is deleted
 - Registry-aware backing entity resolution, rename tracking, state subscriptions,
   rebinding, and idempotent cleanup
-- Config-entry sensor platform forwarding and unloading
+- Config-entry sensor and binary-sensor platform forwarding and unloading
 - Live sensor proxies with stable identity, logical-device association, state and
   metadata mirroring, availability, and subscription cleanup
+- Live binary-sensor proxies with stable identity, logical-device association, state
+  and device-class mirroring, availability, and subscription cleanup
 - Python 3.14 Nix development shell and locked Python dependencies
 - Ruff, strict mypy, pytest, VS Code tasks, `nixd`, and `nixfmt`
 
 Not yet implemented:
 
-- Binary-sensor and switch proxy entities
+- Switch proxy entities
 - Proxy CRUD in the options flow
 - Dynamic entity-registry cleanup for live proxy deletion
 - Backing-device label manager
 - Broad manager/config-flow/platform lifecycle tests
 - HACS metadata and release documentation
 
-The next intended milestone is a live binary-sensor proxy using the proven sensor
-runtime lifecycle. Keep it incremental: do not combine binary sensors, switches, and
-proxy-management UI in one change.
+The next intended milestone is a live switch proxy using the proven read-only proxy
+runtime lifecycle plus command forwarding. Keep it incremental: do not combine
+switches and proxy-management UI in one change.
 
 ## Repository Layout
 
@@ -176,6 +178,7 @@ proxy-management UI in one change.
 custom_components/logical_devices/
   __init__.py       Config-entry setup and unload
   backing_entity.py Registry-aware backing resolution and event subscriptions
+  binary_sensor.py  Live binary-sensor proxy platform
   config_flow.py    Initial setup and temporary native management UI
   const.py          Integration constants
   manager.py        Logical-device and proxy-definition lifecycle
