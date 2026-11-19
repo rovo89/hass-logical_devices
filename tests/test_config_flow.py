@@ -11,6 +11,7 @@ from homeassistant.helpers import entity_registry as er
 from custom_components.logical_devices.config_flow import LogicalDevicesOptionsFlow
 from custom_components.logical_devices.const import (
     ACTION_CREATE_PROXY,
+    ACTION_DELETE_PROXY,
     ACTION_REBIND_PROXY,
     ACTION_RENAME_PROXY,
     CONF_ACTION,
@@ -65,6 +66,7 @@ class FakeManager:
             ),
         )
         self.created: list[dict[str, Any]] = []
+        self.deleted: list[str] = []
         self.rebound: list[dict[str, Any]] = []
         self.renamed: list[tuple[str, str]] = []
 
@@ -119,6 +121,10 @@ class FakeManager:
                 "backing_entity_registry_id": backing_entity_registry_id,
             }
         )
+
+    async def async_delete_proxy(self, proxy_id: str) -> None:
+        """Record a proxy deletion request."""
+        self.deleted.append(proxy_id)
 
 
 @dataclass
@@ -302,6 +308,28 @@ async def test_rebind_proxy_rejects_invalid_sources(
     assert result_data["type"] == "form"
     assert result_data["errors"] == {"base": "invalid_backing_entity"}
     assert manager.rebound == []
+    assert config_entries.reloads == []
+
+
+async def test_delete_proxy_uses_confirmation_form(tmp_path: Path) -> None:
+    """The delete action confirms and delegates full cleanup to the manager."""
+    _, flow, manager, config_entries = _flow(tmp_path)
+
+    form = await flow.async_step_init({CONF_ACTION: ACTION_DELETE_PROXY})
+    form_data = cast("dict[str, Any]", form)
+    assert form_data["type"] == "form"
+    assert form_data["step_id"] == "delete_proxy"
+    assert form_data["description_placeholders"] == {
+        "warning": "This removes the proxy entity but not its backing entity."
+    }
+    assert form_data["data_schema"]({CONF_PROXY_ID: "proxy-id"}) == {
+        CONF_PROXY_ID: "proxy-id"
+    }
+
+    result = await flow.async_step_delete_proxy({CONF_PROXY_ID: "proxy-id"})
+
+    assert cast("dict[str, Any]", result)["type"] == "create_entry"
+    assert manager.deleted == ["proxy-id"]
     assert config_entries.reloads == []
 
 

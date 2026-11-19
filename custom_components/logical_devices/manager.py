@@ -192,8 +192,8 @@ class LogicalDeviceManager:
         return updated
 
     async def async_delete_proxy(self, proxy_id: str) -> None:
-        """Delete a proxy definition."""
-        self.get_proxy(proxy_id)
+        """Delete a persisted and live proxy while preserving its backing entity."""
+        proxy = self.get_proxy(proxy_id)
         self._data = replace(
             self._data,
             proxies=tuple(
@@ -201,6 +201,13 @@ class LogicalDeviceManager:
             ),
         )
         await self._async_save()
+
+        entity_registry = er.async_get(self._hass)
+        if entity_id := entity_registry.async_get_entity_id(
+            proxy.platform, DOMAIN, proxy.id
+        ):
+            entity_registry.async_remove(entity_id)
+        self._hass.config_entries.async_schedule_reload(self._config_entry_id)
 
     def get_proxy(self, proxy_id: str) -> ProxyDefinition:
         """Return a proxy definition or raise KeyError."""

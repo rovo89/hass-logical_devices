@@ -45,6 +45,13 @@
       "delete": {
         "title": "Delete logical device",
         "description": "{warning}"
+      },
+      "delete_proxy": {
+        "title": "Delete proxy",
+        "description": "{warning}",
+        "data": {
+          "proxy_id": "Proxy"
+        }
       }
     },
     "error": {

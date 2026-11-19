@@ -13,6 +13,7 @@ from .const import (
     ACTION_CREATE,
     ACTION_CREATE_PROXY,
     ACTION_DELETE,
+    ACTION_DELETE_PROXY,
     ACTION_REBIND_PROXY,
     ACTION_RENAME,
     ACTION_RENAME_PROXY,
@@ -80,6 +81,7 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
         if manager.proxies:
             actions[ACTION_RENAME_PROXY] = "Rename proxy"
             actions[ACTION_REBIND_PROXY] = "Change proxy source"
+            actions[ACTION_DELETE_PROXY] = "Delete proxy"
         if user_input is not None:
             step = {
                 ACTION_CREATE: self.async_step_create,
@@ -87,6 +89,7 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
                 ACTION_RENAME: self.async_step_rename,
                 ACTION_RENAME_PROXY: self.async_step_rename_proxy,
                 ACTION_REBIND_PROXY: self.async_step_rebind_proxy,
+                ACTION_DELETE_PROXY: self.async_step_delete_proxy,
                 ACTION_DELETE: self.async_step_delete,
             }.get(user_input[CONF_ACTION])
             if step is None:  # The selector constrains this value.
@@ -294,6 +297,25 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
                 {probatio.Required(CONF_DEVICE_ID): self._device_selector()}
             ),
             description_placeholders={"warning": "This cannot be undone."},
+        )
+
+    async def async_step_delete_proxy(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Delete a proxy after explicit confirmation."""
+        if user_input is not None:
+            await self.config_entry.runtime_data.async_delete_proxy(
+                user_input[CONF_PROXY_ID]
+            )
+            return self.async_create_entry(data={})
+        return self.async_show_form(
+            step_id="delete_proxy",
+            data_schema=probatio.Schema(
+                {probatio.Required(CONF_PROXY_ID): self._proxy_selector()}
+            ),
+            description_placeholders={
+                "warning": "This removes the proxy entity but not its backing entity."
+            },
         )
 
     def _device_selector(self) -> selector.SelectSelector:

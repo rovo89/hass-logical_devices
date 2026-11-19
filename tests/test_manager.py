@@ -273,3 +273,84 @@ async def test_rebind_proxy_changes_only_backing_reference(tmp_path: Path) -> No
             proxies=(rebound,),
         ).as_dict()
     )
+
+
+async def test_delete_proxy_cleans_up_registry_and_runtime(tmp_path: Path) -> None:
+    """Deleting a proxy removes its definition, registry entry, and live runtime."""
+    hass = _hass(tmp_path)
+    manager = LogicalDeviceManager(hass, "config-entry-id")
+    logical_device = LogicalDevice("device-id", "Device")
+    deleted = _proxy("deleted-proxy", logical_device.id, "sensor")
+    retained = _proxy("retained-proxy", logical_device.id, "switch")
+    store = FakeStore()
+    object.__setattr__(
+        manager,
+        "_data",
+        IntegrationData(
+            logical_devices=(logical_device,),
+            proxies=(deleted, retained),
+        ),
+    )
+    object.__setattr__(manager, "_store", store)
+    entity_registry = FakeEntityRegistry(
+        {
+            (deleted.platform, DOMAIN, deleted.id): "sensor.deleted_proxy",
+            (retained.platform, DOMAIN, retained.id): "switch.retained_proxy",
+        }
+    )
+    schedule_reload = Mock()
+    object.__setattr__(
+        hass,
+        "config_entries",
+        Mock(async_schedule_reload=schedule_reload),
+    )
+
+    with patch.object(er, "async_get", return_value=entity_registry):
+        await manager.async_delete_proxy(deleted.id)
+
+    assert manager.logical_devices == (logical_device,)
+    assert manager.proxies == (retained,)
+    assert (
+        store.saved[-1]
+        == IntegrationData(
+            logical_devices=(logical_device,),
+            proxies=(retained,),
+        ).as_dict()
+    )
+    assert entity_registry.removed == ["sensor.deleted_proxy"]
+    assert "switch.retained_proxy" not in entity_registry.removed
+    schedule_reload.assert_called_once_with("config-entry-id")
+
+
+async def test_delete_proxy_without_registry_entry_still_reloads(
+    tmp_path: Path,
+) -> None:
+    """A missing registry entry does not prevent storage and runtime cleanup."""
+    hass = _hass(tmp_path)
+    manager = LogicalDeviceManager(hass, "config-entry-id")
+    logical_device = LogicalDevice("device-id", "Device")
+    proxy = _proxy("proxy-id", logical_device.id, "sensor")
+    store = FakeStore()
+    object.__setattr__(
+        manager,
+        "_data",
+        IntegrationData(
+            logical_devices=(logical_device,),
+            proxies=(proxy,),
+        ),
+    )
+    object.__setattr__(manager, "_store", store)
+    entity_registry = FakeEntityRegistry({})
+    schedule_reload = Mock()
+    object.__setattr__(
+        hass,
+        "config_entries",
+        Mock(async_schedule_reload=schedule_reload),
+    )
+
+    with patch.object(er, "async_get", return_value=entity_registry):
+        await manager.async_delete_proxy(proxy.id)
+
+    assert manager.proxies == ()
+    assert entity_registry.removed == []
+    schedule_reload.assert_called_once_with("config-entry-id")
