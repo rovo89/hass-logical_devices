@@ -132,11 +132,11 @@ Implemented:
 - Loadable custom-integration scaffold and singleton config flow
 - Local transparent integration branding at standard and high-DPI resolutions
 - Versioned storage models
-- Persistent logical-device definitions
-- Home Assistant device-registry creation, update, and removal
-- Native logical-device create and delete flow, with Home Assistant's device registry
-  authoritative for names and areas
-- Persistent proxy definitions with stable identities
+- Persistent logical-device identities; names and areas remain registry-owned
+- Home Assistant device-registry creation, lookup, and removal
+- Logical-device creation through Configure and deletion through Home Assistant's
+  native device menu, with the device registry authoritative for names and areas
+- Persistent proxy identities and backing references; names remain registry-owned
 - Manager-level proxy create, lookup, rebind, and delete operations
 - Cascading proxy-definition, live-entity, entity-registry, and device-registry
   cleanup when a logical device is deleted
@@ -189,6 +189,7 @@ custom_components/logical_devices/
   diagnostics.py    Redacted config-entry structural diagnostics
   manager.py        Logical-device and proxy-definition lifecycle
   models.py         Strict persistent models and validation
+  proxy_name.py     Home Assistant-native initial proxy naming
   sensor.py         Live sensor proxy platform
   switch.py         Live switch proxy platform and command forwarding
   manifest.json     Home Assistant integration manifest

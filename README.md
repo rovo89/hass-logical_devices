@@ -171,9 +171,10 @@ named `Foo`:
 1. In Home Assistant, create a helper that calculates the desired value from its
    source entities.
 2. Name the helper `(Backing) Foo Bar`.
-3. In the Logical Devices configuration, create `Bar` on `Foo` and select the helper
-   entity as its Backing Entity.
-4. Open the helper entity's settings and turn off **Visible**. Do not turn off
+3. In the Logical Devices configuration, select `Foo`, choose **Create proxy**, and
+   select the helper entity as its Backing Entity.
+4. Open the new Proxy Entity's native Home Assistant settings and rename it `Bar`.
+5. Open the helper entity's settings and turn off **Visible**. Do not turn off
    **Enabled**; a disabled helper cannot supply state to the Proxy Entity.
 
 The recommended helper naming scheme is:
@@ -226,11 +227,13 @@ Implemented:
 - Custom-integration and singleton config-entry scaffolding
 - Local transparent integration branding at standard and high-DPI resolutions
 - Versioned Home Assistant storage models
-- Stable logical-device definitions
+- Stable logical-device identities, with names and areas owned by Home Assistant's
+  device registry
 - Logical-device entries in Home Assistant's device registry
-- Native logical-device create and delete flow, with Home Assistant's device registry
-  authoritative for names and areas
-- Stable persistent proxy definitions
+- Logical-device creation through Configure and deletion through Home Assistant's
+  native device menu, with the device registry authoritative for names and areas
+- Stable persistent proxy identities and backing references, with names owned by Home
+  Assistant's entity registry
 - Manager-level proxy create, lookup, rebind, and delete operations
 - Cascading proxy-definition, live-entity, and entity-registry cleanup with
   logical-device deletion
@@ -249,6 +252,8 @@ Implemented:
   registry identity capture, source validation, and immediate runtime reconciliation
 - Native proxy-deletion form with persistent, entity-registry, and live-runtime
   cleanup that preserves backing entities and parent logical devices
+- Device-scoped Configure flow that separates Logical Device creation from management
+  actions for a selected Logical Device and its proxies
 - Config-entry setup, failure cleanup, platform forwarding, unload, stored-device
   reconciliation, and reload identity tests
 - Official Home Assistant pytest harness with full persisted sensor and binary-sensor
@@ -284,9 +289,11 @@ For development testing, clone the repository and link or copy
 Restart Home Assistant after initially installing the custom integration, then add
 **Logical Devices** from **Settings → Devices & services → Add integration**.
 
-The current integration supports logical-device and proxy CRUD through its Configure
-dialog and exposes live sensor, binary-sensor, and switch proxies. Supported release
-packaging remains deferred.
+The Configure dialog creates Logical Devices and manages proxy creation, source
+rebinding, and deletion for a selected Logical Device. Use native Home Assistant
+device settings to edit names and areas or delete a Logical Device, and native entity
+settings to rename Proxy Entities. The integration exposes live sensor, binary-sensor,
+and switch proxies. Supported release packaging remains deferred.
 
 ## Development
 
@@ -402,9 +409,9 @@ flowchart TB
 
 The project uses one singleton Home Assistant config entry. Logical devices and
 proxies have generated UUID identities independent of their names, entity IDs, and
-backing sources. Definitions are persisted in a versioned Home Assistant `Store`,
-while Home Assistant's device and entity registries remain the authoritative
-registries.
+backing sources. The versioned Home Assistant `Store` persists logical-device
+identities and proxy backing relationships, while Home Assistant's device and entity
+registries remain authoritative for names, areas, and other native metadata.
 
 The initial UI uses native Home Assistant config and options flows. A dedicated panel
 may be added later, after the runtime lifecycle is proven, without replacing the
