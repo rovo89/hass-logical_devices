@@ -186,14 +186,10 @@ async def _select_device(
     logical_device_id: str = "device-id",
 ) -> dict[str, Any]:
     """Select a logical device and return its scoped action form."""
+    await flow.async_step_init({CONF_ACTION: ACTION_MODIFY})
     return cast(
         "dict[str, Any]",
-        await flow.async_step_init(
-            {
-                CONF_ACTION: ACTION_MODIFY,
-                CONF_DEVICE_ID: logical_device_id,
-            }
-        ),
+        await flow.async_step_select_device({CONF_DEVICE_ID: logical_device_id}),
     )
 
 
@@ -229,7 +225,7 @@ async def test_create_logical_device_uses_native_defaults(tmp_path: Path) -> Non
 async def test_management_menu_offers_creation_and_existing_devices(
     tmp_path: Path,
 ) -> None:
-    """The first screen uses radio actions and a logical-device dropdown."""
+    """The first screen offers creation and modification as radio actions."""
     _, flow, _, _ = _flow(tmp_path)
 
     result = cast("dict[str, Any]", await flow.async_step_init())
@@ -237,23 +233,30 @@ async def test_management_menu_offers_creation_and_existing_devices(
     action_selector = next(
         field for key, field in schema.schema.items() if key.schema == CONF_ACTION
     )
-    device_selector = next(
-        field for key, field in schema.schema.items() if key.schema == CONF_DEVICE_ID
-    )
 
     assert action_selector.config["options"] == [
-        {"value": "create", "label": "Create Logical Device"},
-        {"value": "modify", "label": "Modify Logical Device"},
+        {"value": "create", "label": "Create new Logical Device"},
+        {"value": "modify", "label": "Modify existing Logical Device"},
     ]
     assert action_selector.config["mode"] == "list"
-    assert device_selector.config["options"] == [
-        {"value": "device-id", "label": "Pump"}
-    ]
-    assert device_selector.config["mode"] == "dropdown"
+    assert not any(key.schema == CONF_DEVICE_ID for key in schema.schema)
+
+
+async def test_modify_action_routes_to_device_selection(tmp_path: Path) -> None:
+    """Modification opens a dedicated logical-device selection step."""
+    _, flow, _, _ = _flow(tmp_path)
+
+    result = cast(
+        "dict[str, Any]",
+        await flow.async_step_init({CONF_ACTION: ACTION_MODIFY}),
+    )
+
+    assert result["type"] == "form"
+    assert result["step_id"] == "select_device"
 
 
 async def test_management_menu_sorts_logical_devices(tmp_path: Path) -> None:
-    """The first screen sorts existing logical devices after creation."""
+    """The selection step sorts existing logical devices after creation."""
     _, flow, manager, _ = _flow(tmp_path)
     manager.logical_devices = (
         LogicalDevice("device-z"),
@@ -261,7 +264,7 @@ async def test_management_menu_sorts_logical_devices(tmp_path: Path) -> None:
     )
     manager.device_names = {"device-z": "Zebra", "device-a": "Alpaca"}
 
-    result = cast("dict[str, Any]", await flow.async_step_init())
+    result = cast("dict[str, Any]", await flow.async_step_select_device())
     schema = result["data_schema"]
     device_selector = next(
         field for key, field in schema.schema.items() if key.schema == CONF_DEVICE_ID
@@ -271,12 +274,13 @@ async def test_management_menu_sorts_logical_devices(tmp_path: Path) -> None:
         {"value": "device-a", "label": "Alpaca"},
         {"value": "device-z", "label": "Zebra"},
     ]
+    assert device_selector.config["mode"] == "dropdown"
 
 
 async def test_management_menu_without_devices_offers_only_creation(
     tmp_path: Path,
 ) -> None:
-    """Modify and its device dropdown stay hidden until a device exists."""
+    """Modify stays hidden until a logical device exists."""
     _, flow, manager, _ = _flow(tmp_path)
     manager.logical_devices = ()
     manager.device_names = {}
@@ -288,7 +292,7 @@ async def test_management_menu_without_devices_offers_only_creation(
     )
 
     assert action_selector.config["options"] == [
-        {"value": "create", "label": "Create Logical Device"}
+        {"value": "create", "label": "Create new Logical Device"}
     ]
     assert not any(key.schema == CONF_DEVICE_ID for key in schema.schema)
 

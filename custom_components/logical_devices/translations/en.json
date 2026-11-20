@@ -15,7 +15,12 @@
       "init": {
         "title": "Manage logical devices",
         "data": {
-          "action": "Action",
+          "action": "Action"
+        }
+      },
+      "select_device": {
+        "title": "Select a logical device",
+        "data": {
           "device_id": "Logical device"
         }
       },
