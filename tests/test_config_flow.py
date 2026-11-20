@@ -57,6 +57,7 @@ class FakeManager:
         """Initialize a manager containing one logical device."""
         self.logical_devices: tuple[LogicalDevice, ...] = (LogicalDevice("device-id"),)
         self.device_names: dict[str, str] = {"device-id": "Pump"}
+        self.device_area_names: dict[str, str | None] = {"device-id": None}
         self.proxies: tuple[ProxyDefinition, ...] = (
             ProxyDefinition(
                 id="proxy-id",
@@ -82,6 +83,10 @@ class FakeManager:
     def get_name(self, logical_device_id: str) -> str:
         """Return the configured device-registry display name."""
         return self.device_names[logical_device_id]
+
+    def get_area_name(self, logical_device_id: str) -> str | None:
+        """Return the configured area-registry display name."""
+        return self.device_area_names[logical_device_id]
 
     async def async_create(self) -> None:
         """Record generic logical-device creation."""
@@ -277,6 +282,7 @@ async def test_management_menu_sorts_logical_devices(tmp_path: Path) -> None:
         LogicalDevice("device-a"),
     )
     manager.device_names = {"device-z": "Zebra", "device-a": "Alpaca"}
+    manager.device_area_names = {"device-z": None, "device-a": None}
 
     result = cast("dict[str, Any]", await flow.async_step_select_device())
     schema = result["data_schema"]
@@ -298,6 +304,7 @@ async def test_management_menu_without_devices_offers_only_creation(
     _, flow, manager, _ = _flow(tmp_path)
     manager.logical_devices = ()
     manager.device_names = {}
+    manager.device_area_names = {}
 
     result = cast("dict[str, Any]", await flow.async_step_init())
     schema = result["data_schema"]
@@ -309,6 +316,40 @@ async def test_management_menu_without_devices_offers_only_creation(
         {"value": "create", "label": "Create new Logical Device"}
     ]
     assert not any(key.schema == CONF_DEVICE_ID for key in schema.schema)
+
+
+async def test_logical_device_selector_qualifies_names_with_areas(
+    tmp_path: Path,
+) -> None:
+    """Assigned areas disambiguate otherwise identical logical-device names."""
+    _, flow, manager, _ = _flow(tmp_path)
+    manager.logical_devices = (
+        LogicalDevice("north-heater"),
+        LogicalDevice("unassigned-heater"),
+        LogicalDevice("south-heater"),
+    )
+    manager.device_names = {
+        "north-heater": "Heater",
+        "unassigned-heater": "Heater",
+        "south-heater": "Heater",
+    }
+    manager.device_area_names = {
+        "north-heater": "North Wing",
+        "unassigned-heater": None,
+        "south-heater": "South Wing",
+    }
+
+    result = cast("dict[str, Any]", await flow.async_step_select_device())
+    schema = result["data_schema"]
+    device_selector = next(
+        field for key, field in schema.schema.items() if key.schema == CONF_DEVICE_ID
+    )
+
+    assert device_selector.config["options"] == [
+        {"value": "unassigned-heater", "label": "Heater"},
+        {"value": "north-heater", "label": "Heater (North Wing)"},
+        {"value": "south-heater", "label": "Heater (South Wing)"},
+    ]
 
 
 async def test_device_action_menu_is_scoped_to_selected_device(
@@ -448,6 +489,7 @@ async def test_rebind_proxy_lists_only_selected_device_entities(tmp_path: Path) 
         LogicalDevice("battery"),
     )
     manager.device_names = {"water": "Water Pump", "battery": "Battery Bank"}
+    manager.device_area_names = {"water": None, "battery": None}
     manager.proxies = (
         ProxyDefinition(
             id="water-voltage",

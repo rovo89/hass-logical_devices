@@ -123,12 +123,12 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
             self._selected_proxy_id = None
             self._rebind_proxy_id = None
             return await self.async_step_device()
-        device_names = self._logical_device_names()
+        device_labels = self._logical_device_labels()
         logical_devices = sorted(
             manager.logical_devices,
             key=lambda device: (
-                device_names[device.id].casefold(),
-                device_names[device.id],
+                device_labels[device.id].casefold(),
+                device_labels[device.id],
                 device.id,
             ),
         )
@@ -146,7 +146,7 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
                             options=[
                                 selector.SelectOptionDict(
                                     value=device.id,
-                                    label=device_names[device.id],
+                                    label=device_labels[device.id],
                                 )
                                 for device in logical_devices
                             ],
@@ -411,13 +411,17 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
             )
         )
 
-    def _logical_device_names(self) -> dict[str, str]:
-        """Resolve logical-device display names from Home Assistant's registry."""
+    def _logical_device_labels(self) -> dict[str, str]:
+        """Resolve area-qualified labels from Home Assistant's registries."""
         manager = self.config_entry.runtime_data
-        return {
-            logical_device.id: manager.get_name(logical_device.id)
-            for logical_device in manager.logical_devices
-        }
+        labels: dict[str, str] = {}
+        for logical_device in manager.logical_devices:
+            name = manager.get_name(logical_device.id)
+            area_name = manager.get_area_name(logical_device.id)
+            labels[logical_device.id] = (
+                f"{name} ({area_name})" if area_name is not None else name
+            )
+        return labels
 
     @staticmethod
     def _proxy_platform(entity_id: str) -> ProxyPlatform | None:

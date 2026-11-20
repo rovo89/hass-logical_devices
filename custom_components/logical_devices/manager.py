@@ -5,6 +5,7 @@ from typing import Any
 from uuid import uuid4
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
@@ -115,6 +116,18 @@ class LogicalDeviceManager:
         if entry is None:
             return logical_device_id
         return entry.name_by_user or entry.name or logical_device_id
+
+    def get_area_name(self, logical_device_id: str) -> str | None:
+        """Return a logical device's Home Assistant registry area name."""
+        self.get(logical_device_id)
+        entry = dr.async_get(self._hass).async_get_device_by_identifier(
+            (DOMAIN, logical_device_id),
+            self._config_entry_id,
+        )
+        if entry is None or entry.area_id is None:
+            return None
+        area = ar.async_get(self._hass).async_get_area(entry.area_id)
+        return area.name if area is not None else None
 
     async def async_create_proxy(
         self,

@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any
 from unittest.mock import Mock, call, patch
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
@@ -109,6 +110,21 @@ class FakeMetadataDeviceRegistry:
             return None
         self.entry.area_id = area_id
         return self.entry
+
+
+@dataclass(frozen=True)
+class FakeAreaEntry:
+    """Minimal area-registry metadata."""
+
+    name: str
+
+
+class FakeAreaRegistry:
+    """Resolve one area by registry identity."""
+
+    def async_get_area(self, area_id: str) -> FakeAreaEntry | None:
+        """Return the configured area when its identity matches."""
+        return FakeAreaEntry("North Wing") if area_id == "north-wing" else None
 
 
 class FakeEntityRegistry:
@@ -264,6 +280,35 @@ async def test_get_name_uses_native_user_name(tmp_path: Path) -> None:
 
     with patch.object(dr, "async_get", return_value=registry):
         assert manager.get_name(logical_device.id) == "User name"
+
+
+async def test_get_area_name_uses_native_area_registry(tmp_path: Path) -> None:
+    """Logical-device area presentation resolves from Home Assistant metadata."""
+    hass = _hass(tmp_path)
+    manager = LogicalDeviceManager(hass, "config-entry-id")
+    logical_device = LogicalDevice("device-id")
+    object.__setattr__(
+        manager,
+        "_data",
+        IntegrationData(logical_devices=(logical_device,)),
+    )
+    registry = FakeMetadataDeviceRegistry()
+    registry.identifier = (DOMAIN, logical_device.id)
+    registry.entry = FakeMetadataDeviceEntry(
+        "registry-id",
+        "Heater",
+        area_id="north-wing",
+    )
+
+    with (
+        patch.object(dr, "async_get", return_value=registry),
+        patch.object(ar, "async_get", return_value=FakeAreaRegistry()),
+    ):
+        assert manager.get_area_name(logical_device.id) == "North Wing"
+        registry.entry.area_id = None
+        assert manager.get_area_name(logical_device.id) is None
+        registry.entry.area_id = "removed-area"
+        assert manager.get_area_name(logical_device.id) is None
 
 
 async def test_reload_preserves_stored_proxy_identity(tmp_path: Path) -> None:
