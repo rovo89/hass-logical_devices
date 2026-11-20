@@ -13,9 +13,11 @@ from custom_components.logical_devices.const import (
     ACTION_CREATE,
     ACTION_CREATE_PROXY,
     ACTION_DELETE_PROXY,
+    ACTION_MODIFY,
     ACTION_REBIND_PROXY,
     CONF_ACTION,
     CONF_BACKING_ENTITY_ID,
+    CONF_DEVICE_ID,
     CONF_PROXY_ID,
     DOMAIN,
 )
@@ -186,7 +188,12 @@ async def _select_device(
     """Select a logical device and return its scoped action form."""
     return cast(
         "dict[str, Any]",
-        await flow.async_step_init({CONF_ACTION: logical_device_id}),
+        await flow.async_step_init(
+            {
+                CONF_ACTION: ACTION_MODIFY,
+                CONF_DEVICE_ID: logical_device_id,
+            }
+        ),
     )
 
 
@@ -222,7 +229,7 @@ async def test_create_logical_device_uses_native_defaults(tmp_path: Path) -> Non
 async def test_management_menu_offers_creation_and_existing_devices(
     tmp_path: Path,
 ) -> None:
-    """The first screen separates creation from selecting a device to edit."""
+    """The first screen uses radio actions and a logical-device dropdown."""
     _, flow, _, _ = _flow(tmp_path)
 
     result = cast("dict[str, Any]", await flow.async_step_init())
@@ -230,11 +237,19 @@ async def test_management_menu_offers_creation_and_existing_devices(
     action_selector = next(
         field for key, field in schema.schema.items() if key.schema == CONF_ACTION
     )
+    device_selector = next(
+        field for key, field in schema.schema.items() if key.schema == CONF_DEVICE_ID
+    )
 
     assert action_selector.config["options"] == [
-        {"value": "create", "label": "Create logical device"},
-        {"value": "device-id", "label": "Pump"},
+        {"value": "create", "label": "Create Logical Device"},
+        {"value": "modify", "label": "Modify Logical Device"},
     ]
+    assert action_selector.config["mode"] == "list"
+    assert device_selector.config["options"] == [
+        {"value": "device-id", "label": "Pump"}
+    ]
+    assert device_selector.config["mode"] == "dropdown"
 
 
 async def test_management_menu_sorts_logical_devices(tmp_path: Path) -> None:
@@ -248,15 +263,34 @@ async def test_management_menu_sorts_logical_devices(tmp_path: Path) -> None:
 
     result = cast("dict[str, Any]", await flow.async_step_init())
     schema = result["data_schema"]
+    device_selector = next(
+        field for key, field in schema.schema.items() if key.schema == CONF_DEVICE_ID
+    )
+
+    assert device_selector.config["options"] == [
+        {"value": "device-a", "label": "Alpaca"},
+        {"value": "device-z", "label": "Zebra"},
+    ]
+
+
+async def test_management_menu_without_devices_offers_only_creation(
+    tmp_path: Path,
+) -> None:
+    """Modify and its device dropdown stay hidden until a device exists."""
+    _, flow, manager, _ = _flow(tmp_path)
+    manager.logical_devices = ()
+    manager.device_names = {}
+
+    result = cast("dict[str, Any]", await flow.async_step_init())
+    schema = result["data_schema"]
     action_selector = next(
         field for key, field in schema.schema.items() if key.schema == CONF_ACTION
     )
 
     assert action_selector.config["options"] == [
-        {"value": "create", "label": "Create logical device"},
-        {"value": "device-a", "label": "Alpaca"},
-        {"value": "device-z", "label": "Zebra"},
+        {"value": "create", "label": "Create Logical Device"}
     ]
+    assert not any(key.schema == CONF_DEVICE_ID for key in schema.schema)
 
 
 async def test_device_action_menu_is_scoped_to_selected_device(

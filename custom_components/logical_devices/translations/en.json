@@ -12,7 +12,13 @@
   },
   "options": {
     "step": {
-      "init": { "title": "Manage logical devices" },
+      "init": {
+        "title": "Manage logical devices",
+        "data": {
+          "action": "Action",
+          "device_id": "Logical device"
+        }
+      },
       "device": { "title": "Manage logical device" },
       "create_proxy": {
         "title": "Create proxy",

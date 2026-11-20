@@ -13,9 +13,11 @@ from .const import (
     ACTION_CREATE,
     ACTION_CREATE_PROXY,
     ACTION_DELETE_PROXY,
+    ACTION_MODIFY,
     ACTION_REBIND_PROXY,
     CONF_ACTION,
     CONF_BACKING_ENTITY_ID,
+    CONF_DEVICE_ID,
     CONF_PROXY_ID,
     DOMAIN,
     INTEGRATION_NAME,
@@ -67,9 +69,12 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
         """Create a logical device or select one to manage."""
         manager = self.config_entry.runtime_data
         if user_input is not None:
-            selection = user_input[CONF_ACTION]
-            if selection == ACTION_CREATE:
+            action = user_input[CONF_ACTION]
+            if action == ACTION_CREATE:
                 return await self.async_step_create()
+            if action != ACTION_MODIFY:  # The selector constrains this value.
+                raise ValueError(action)
+            selection = user_input[CONF_DEVICE_ID]
             try:
                 manager.get(selection)
             except KeyError as error:  # The selector constrains this value.
@@ -85,31 +90,51 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
                 device.id,
             ),
         )
-        options = [
+        action_options = [
             selector.SelectOptionDict(
                 value=ACTION_CREATE,
-                label="Create logical device",
-            ),
-            *(
-                selector.SelectOptionDict(
-                    value=device.id,
-                    label=device_names[device.id],
-                )
-                for device in logical_devices
+                label="Create Logical Device",
             ),
         ]
+        if logical_devices:
+            action_options.append(
+                selector.SelectOptionDict(
+                    value=ACTION_MODIFY,
+                    label="Modify Logical Device",
+                )
+            )
+        schema: dict[Any, Any] = {
+            probatio.Required(
+                CONF_ACTION,
+                default=ACTION_CREATE,
+            ): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=action_options,
+                    mode=selector.SelectSelectorMode.LIST,
+                )
+            )
+        }
+        if logical_devices:
+            schema[
+                probatio.Required(
+                    CONF_DEVICE_ID,
+                    default=logical_devices[0].id,
+                )
+            ] = selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=[
+                        selector.SelectOptionDict(
+                            value=device.id,
+                            label=device_names[device.id],
+                        )
+                        for device in logical_devices
+                    ],
+                    mode=selector.SelectSelectorMode.DROPDOWN,
+                )
+            )
         return self.async_show_form(
             step_id="init",
-            data_schema=probatio.Schema(
-                {
-                    probatio.Required(CONF_ACTION): selector.SelectSelector(
-                        selector.SelectSelectorConfig(
-                            options=options,
-                            mode=selector.SelectSelectorMode.DROPDOWN,
-                        )
-                    )
-                }
-            ),
+            data_schema=probatio.Schema(schema),
         )
 
     async def async_step_device(

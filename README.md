@@ -200,8 +200,8 @@ The MVP will provide:
   entity editing for names
 - Proxy initial names derived from the backing device and entity names without
   duplicating those names in integration storage
-- Device-scoped Configure flow that separates Logical Device creation from management
-  of an existing Logical Device and its proxies
+- Radio-based initial Configure form that separates Logical Device creation from
+  selecting a Logical Device, followed by device-scoped proxy management
 - Stable logical-device and proxy identities across restarts and renames
 - Runtime changes without requiring a Home Assistant restart
 - Event-driven state synchronization
@@ -252,8 +252,8 @@ Implemented:
   registry identity capture, source validation, and immediate runtime reconciliation
 - Native proxy-deletion form with persistent, entity-registry, and live-runtime
   cleanup that preserves backing entities and parent logical devices
-- Device-scoped Configure flow that separates Logical Device creation from management
-  actions for a selected Logical Device and its proxies
+- Radio-based initial Configure form that separates Logical Device creation from
+  selecting a Logical Device, followed by device-scoped proxy management actions
 - Config-entry setup, failure cleanup, platform forwarding, unload, stored-device
   reconciliation, and reload identity tests
 - Official Home Assistant pytest harness with full persisted sensor and binary-sensor
