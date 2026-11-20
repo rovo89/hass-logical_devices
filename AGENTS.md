@@ -158,7 +158,7 @@ Implemented:
   cleanup that preserves backing entities and parent logical devices
 - Radio-based initial Configure form that separates Logical Device creation from
   modification, followed by Logical Device selection and device-scoped proxy
-  management actions
+  creation or modification, Proxy Entity selection, and modification actions
 - Config-entry setup, failure cleanup, platform forwarding, unload, stored-device
   reconciliation, and reload identity tests
 - Official Home Assistant pytest harness with full persisted sensor and binary-sensor

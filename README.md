@@ -171,8 +171,8 @@ named `Foo`:
 1. In Home Assistant, create a helper that calculates the desired value from its
    source entities.
 2. Name the helper `(Backing) Foo Bar`.
-3. In the Logical Devices configuration, select `Foo`, choose **Create proxy**, and
-   select the helper entity as its Backing Entity.
+3. In the Logical Devices configuration, modify `Foo`, choose **Create new Proxied
+   Entity**, and select the helper entity as its Backing Entity.
 4. Open the new Proxy Entity's native Home Assistant settings and rename it `Bar`.
 5. Open the helper entity's settings and turn off **Visible**. Do not turn off
    **Enabled**; a disabled helper cannot supply state to the Proxy Entity.
@@ -202,7 +202,7 @@ The MVP will provide:
   duplicating those names in integration storage
 - Radio-based initial Configure form that separates Logical Device creation from
   modification, followed by Logical Device selection and device-scoped proxy
-  management
+  creation or modification, Proxy Entity selection, and modification actions
 - Stable logical-device and proxy identities across restarts and renames
 - Runtime changes without requiring a Home Assistant restart
 - Event-driven state synchronization
@@ -255,7 +255,7 @@ Implemented:
   cleanup that preserves backing entities and parent logical devices
 - Radio-based initial Configure form that separates Logical Device creation from
   modification, followed by Logical Device selection and device-scoped proxy
-  management actions
+  creation or modification, Proxy Entity selection, and modification actions
 - Config-entry setup, failure cleanup, platform forwarding, unload, stored-device
   reconciliation, and reload identity tests
 - Official Home Assistant pytest harness with full persisted sensor and binary-sensor

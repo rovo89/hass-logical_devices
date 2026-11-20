@@ -31,10 +31,16 @@
           "backing_entity_id": "Backing entity"
         }
       },
-      "rebind_proxy": {
-        "title": "Change proxy source",
+      "select_proxy": {
+        "title": "Select a proxied entity",
         "data": {
           "proxy_id": "Proxy"
+        }
+      },
+      "proxy": {
+        "title": "Modify proxied entity",
+        "data": {
+          "action": "Action"
         }
       },
       "rebind_proxy_source": {

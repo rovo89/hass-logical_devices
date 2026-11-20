@@ -14,6 +14,7 @@ from .const import (
     ACTION_CREATE_PROXY,
     ACTION_DELETE_PROXY,
     ACTION_MODIFY,
+    ACTION_MODIFY_PROXY,
     ACTION_REBIND_PROXY,
     CONF_ACTION,
     CONF_BACKING_ENTITY_ID,
@@ -62,6 +63,7 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
 
     _rebind_proxy_id: str | None = None
     _logical_device_id: str | None = None
+    _selected_proxy_id: str | None = None
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -117,6 +119,8 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
             except KeyError as error:  # The selector constrains this value.
                 raise ValueError(selection) from error
             self._logical_device_id = selection
+            self._selected_proxy_id = None
+            self._rebind_proxy_id = None
             return await self.async_step_device()
         device_names = self._logical_device_names()
         logical_devices = sorted(
@@ -159,18 +163,16 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
         if self._logical_device_id is None:
             return await self.async_step_init()
         manager = self.config_entry.runtime_data
-        actions = {ACTION_CREATE_PROXY: "Create proxy"}
+        actions = {ACTION_CREATE_PROXY: "Create new Proxied Entity"}
         if any(
             proxy.logical_device_id == self._logical_device_id
             for proxy in manager.proxies
         ):
-            actions[ACTION_REBIND_PROXY] = "Change proxy source"
-            actions[ACTION_DELETE_PROXY] = "Delete proxy"
+            actions[ACTION_MODIFY_PROXY] = "Modify existing Entity"
         if user_input is not None:
             step = {
                 ACTION_CREATE_PROXY: self.async_step_create_proxy,
-                ACTION_REBIND_PROXY: self.async_step_rebind_proxy,
-                ACTION_DELETE_PROXY: self.async_step_delete_proxy,
+                ACTION_MODIFY_PROXY: self.async_step_select_proxy,
             }.get(user_input[CONF_ACTION])
             if step is None:  # The selector constrains this value.
                 raise ValueError(user_input[CONF_ACTION])
@@ -185,7 +187,7 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
                                 selector.SelectOptionDict(value=value, label=label)
                                 for value, label in actions.items()
                             ],
-                            mode=selector.SelectSelectorMode.DROPDOWN,
+                            mode=selector.SelectSelectorMode.LIST,
                         )
                     )
                 }
@@ -249,19 +251,66 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
     async def async_step_rebind_proxy(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Select a proxy whose backing source should change."""
+        """Begin changing the selected proxy's backing source."""
+        if self._selected_proxy_id is None:
+            return await self.async_step_select_proxy()
+        self._rebind_proxy_id = self._selected_proxy_id
+        return await self.async_step_rebind_proxy_source(user_input)
+
+    async def async_step_select_proxy(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Select a proxy entity to modify."""
         if self._logical_device_id is None:
             return await self.async_step_init()
         if user_input is not None:
             proxy = self.config_entry.runtime_data.get_proxy(user_input[CONF_PROXY_ID])
             if proxy.logical_device_id != self._logical_device_id:
                 raise ValueError(proxy.id)
-            self._rebind_proxy_id = proxy.id
-            return await self.async_step_rebind_proxy_source()
+            self._selected_proxy_id = proxy.id
+            self._rebind_proxy_id = None
+            return await self.async_step_proxy()
         return self.async_show_form(
-            step_id="rebind_proxy",
+            step_id="select_proxy",
             data_schema=probatio.Schema(
                 {probatio.Required(CONF_PROXY_ID): self._proxy_selector()}
+            ),
+        )
+
+    async def async_step_proxy(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose how to modify the selected proxy entity."""
+        if self._selected_proxy_id is None:
+            return await self.async_step_select_proxy()
+        if user_input is not None:
+            step = {
+                ACTION_REBIND_PROXY: self.async_step_rebind_proxy,
+                ACTION_DELETE_PROXY: self.async_step_delete_proxy,
+            }.get(user_input[CONF_ACTION])
+            if step is None:  # The selector constrains this value.
+                raise ValueError(user_input[CONF_ACTION])
+            return await step()
+        return self.async_show_form(
+            step_id="proxy",
+            data_schema=probatio.Schema(
+                {
+                    probatio.Required(CONF_ACTION): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=[
+                                selector.SelectOptionDict(
+                                    value=ACTION_REBIND_PROXY,
+                                    label="Change backing entity",
+                                ),
+                                selector.SelectOptionDict(
+                                    value=ACTION_DELETE_PROXY,
+                                    label="Delete Proxied Entity",
+                                ),
+                            ],
+                            mode=selector.SelectSelectorMode.LIST,
+                        )
+                    )
+                }
             ),
         )
 
@@ -314,19 +363,17 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Delete a proxy after explicit confirmation."""
-        if self._logical_device_id is None:
-            return await self.async_step_init()
+        if self._selected_proxy_id is None:
+            return await self.async_step_select_proxy()
+        proxy = self.config_entry.runtime_data.get_proxy(self._selected_proxy_id)
+        if proxy.logical_device_id != self._logical_device_id:
+            raise ValueError(proxy.id)
         if user_input is not None:
-            proxy = self.config_entry.runtime_data.get_proxy(user_input[CONF_PROXY_ID])
-            if proxy.logical_device_id != self._logical_device_id:
-                raise ValueError(proxy.id)
             await self.config_entry.runtime_data.async_delete_proxy(proxy.id)
             return self.async_create_entry(data={})
         return self.async_show_form(
             step_id="delete_proxy",
-            data_schema=probatio.Schema(
-                {probatio.Required(CONF_PROXY_ID): self._proxy_selector()}
-            ),
+            data_schema=probatio.Schema({}),
             description_placeholders={
                 "warning": "This removes the proxy entity but not its backing entity."
             },
