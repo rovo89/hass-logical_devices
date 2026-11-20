@@ -43,6 +43,8 @@ class FakeRegistryEntry:
     """Minimal registry entry used by switch rename tests."""
 
     entity_id: str
+    entity_name: str = "Source"
+    device_id: str | None = None
 
 
 class FakeEntityRegistry:

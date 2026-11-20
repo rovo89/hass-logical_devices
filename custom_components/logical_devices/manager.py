@@ -9,8 +9,9 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
 
-from .const import DOMAIN, MANUFACTURER, MODEL, PROXY_ENTITY_NAME
+from .const import DOMAIN, MANUFACTURER, MODEL
 from .models import IntegrationData, LogicalDevice, ProxyDefinition, ProxyPlatform
+from .proxy_name import resolve_proxy_name
 
 STORAGE_VERSION = 1
 
@@ -195,8 +196,8 @@ class LogicalDeviceManager:
         registry = er.async_get(self._hass)
         entity_id = registry.async_get_entity_id(proxy.platform, DOMAIN, proxy.id)
         if entity_id is None or (entry := registry.async_get(entity_id)) is None:
-            return PROXY_ENTITY_NAME
-        return entry.entity_name or PROXY_ENTITY_NAME
+            return resolve_proxy_name(self._hass, proxy)
+        return entry.entity_name or resolve_proxy_name(self._hass, proxy)
 
     async def _async_save(self) -> None:
         """Persist all definitions atomically."""

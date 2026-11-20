@@ -16,7 +16,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.logical_devices.const import DOMAIN, PROXY_ENTITY_NAME
+from custom_components.logical_devices.const import DOMAIN
 from custom_components.logical_devices.manager import STORAGE_VERSION
 from custom_components.logical_devices.models import (
     IntegrationData,
@@ -135,7 +135,7 @@ async def test_sensor_proxy_survives_real_config_entry_reload(
         hass,
         platform=Platform.SENSOR,
         proxy_id=SENSOR_PROXY_ID,
-        original_name=PROXY_ENTITY_NAME,
+        original_name="Backing Voltage",
         config_entry_id=entry.entry_id,
     )
 
@@ -223,7 +223,7 @@ async def test_binary_sensor_proxy_survives_real_config_entry_reload(
         hass,
         platform=Platform.BINARY_SENSOR,
         proxy_id=BINARY_SENSOR_PROXY_ID,
-        original_name=PROXY_ENTITY_NAME,
+        original_name="Backing Running",
         config_entry_id=entry.entry_id,
     )
 

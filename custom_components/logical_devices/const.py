@@ -6,7 +6,6 @@ DOMAIN: Final = "logical_devices"
 INTEGRATION_NAME: Final = "Logical Devices"
 MANUFACTURER: Final = "Logical Devices"
 MODEL: Final = "Logical Device"
-PROXY_ENTITY_NAME: Final = "Logical Device Entity"
 
 CONF_ACTION: Final = "action"
 CONF_BACKING_ENTITY_ID: Final = "backing_entity_id"

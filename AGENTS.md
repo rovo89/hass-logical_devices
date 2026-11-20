@@ -59,6 +59,8 @@ physical, software-defined, or virtual.
   authoritative for logical-device names and areas.
 - Home Assistant's entity registry is authoritative for proxy names. Do not persist
   proxy display names in integration storage.
+- A proxy's initial native name is the backing device name plus backing entity name
+  when a backing device exists, otherwise the backing entity name alone.
 - A proxy unique ID must not depend on its name, entity ID, backing entity, backing
   device, or logical-device display name.
 - Renaming or moving a logical device must preserve proxy identities.
