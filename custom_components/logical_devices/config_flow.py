@@ -16,7 +16,6 @@ from .const import (
     ACTION_REBIND_PROXY,
     CONF_ACTION,
     CONF_BACKING_ENTITY_ID,
-    CONF_DEVICE_ID,
     CONF_PROXY_ID,
     DOMAIN,
     INTEGRATION_NAME,
@@ -60,23 +59,75 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
     """Manage logical devices using native Home Assistant forms."""
 
     _rebind_proxy_id: str | None = None
+    _logical_device_id: str | None = None
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Choose a logical-device operation."""
+        """Create a logical device or select one to manage."""
         manager = self.config_entry.runtime_data
-        actions = {ACTION_CREATE: "Create logical device"}
-        if manager.logical_devices:
-            actions |= {
-                ACTION_CREATE_PROXY: "Create proxy",
-            }
-        if manager.proxies:
+        if user_input is not None:
+            selection = user_input[CONF_ACTION]
+            if selection == ACTION_CREATE:
+                return await self.async_step_create()
+            try:
+                manager.get(selection)
+            except KeyError as error:  # The selector constrains this value.
+                raise ValueError(selection) from error
+            self._logical_device_id = selection
+            return await self.async_step_device()
+        device_names = self._logical_device_names()
+        logical_devices = sorted(
+            manager.logical_devices,
+            key=lambda device: (
+                device_names[device.id].casefold(),
+                device_names[device.id],
+                device.id,
+            ),
+        )
+        options = [
+            selector.SelectOptionDict(
+                value=ACTION_CREATE,
+                label="Create logical device",
+            ),
+            *(
+                selector.SelectOptionDict(
+                    value=device.id,
+                    label=device_names[device.id],
+                )
+                for device in logical_devices
+            ),
+        ]
+        return self.async_show_form(
+            step_id="init",
+            data_schema=probatio.Schema(
+                {
+                    probatio.Required(CONF_ACTION): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=options,
+                            mode=selector.SelectSelectorMode.DROPDOWN,
+                        )
+                    )
+                }
+            ),
+        )
+
+    async def async_step_device(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose an operation scoped to one logical device."""
+        if self._logical_device_id is None:
+            return await self.async_step_init()
+        manager = self.config_entry.runtime_data
+        actions = {ACTION_CREATE_PROXY: "Create proxy"}
+        if any(
+            proxy.logical_device_id == self._logical_device_id
+            for proxy in manager.proxies
+        ):
             actions[ACTION_REBIND_PROXY] = "Change proxy source"
             actions[ACTION_DELETE_PROXY] = "Delete proxy"
         if user_input is not None:
             step = {
-                ACTION_CREATE: self.async_step_create,
                 ACTION_CREATE_PROXY: self.async_step_create_proxy,
                 ACTION_REBIND_PROXY: self.async_step_rebind_proxy,
                 ACTION_DELETE_PROXY: self.async_step_delete_proxy,
@@ -85,7 +136,7 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
                 raise ValueError(user_input[CONF_ACTION])
             return await step()
         return self.async_show_form(
-            step_id="init",
+            step_id="device",
             data_schema=probatio.Schema(
                 {
                     probatio.Required(CONF_ACTION): selector.SelectSelector(
@@ -105,6 +156,8 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Create a proxy backed by an existing Home Assistant entity."""
+        if self._logical_device_id is None:
+            return await self.async_step_init()
         errors: dict[str, str] = {}
         if user_input is not None:
             backing_entity_id = user_input[CONF_BACKING_ENTITY_ID]
@@ -121,7 +174,7 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
                 errors["base"] = "invalid_backing_entity"
             else:
                 await self.config_entry.runtime_data.async_create_proxy(
-                    user_input[CONF_DEVICE_ID],
+                    self._logical_device_id,
                     platform=platform,
                     backing_entity_id=backing_entity_id,
                     backing_entity_registry_id=(
@@ -136,7 +189,6 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
             step_id="create_proxy",
             data_schema=probatio.Schema(
                 {
-                    probatio.Required(CONF_DEVICE_ID): self._device_selector(),
                     probatio.Required(CONF_BACKING_ENTITY_ID): selector.EntitySelector(
                         selector.EntitySelectorConfig(
                             domain=list(SUPPORTED_PROXY_DOMAINS)
@@ -158,8 +210,13 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Select a proxy whose backing source should change."""
+        if self._logical_device_id is None:
+            return await self.async_step_init()
         if user_input is not None:
-            self._rebind_proxy_id = user_input[CONF_PROXY_ID]
+            proxy = self.config_entry.runtime_data.get_proxy(user_input[CONF_PROXY_ID])
+            if proxy.logical_device_id != self._logical_device_id:
+                raise ValueError(proxy.id)
+            self._rebind_proxy_id = proxy.id
             return await self.async_step_rebind_proxy_source()
         return self.async_show_form(
             step_id="rebind_proxy",
@@ -217,10 +274,13 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Delete a proxy after explicit confirmation."""
+        if self._logical_device_id is None:
+            return await self.async_step_init()
         if user_input is not None:
-            await self.config_entry.runtime_data.async_delete_proxy(
-                user_input[CONF_PROXY_ID]
-            )
+            proxy = self.config_entry.runtime_data.get_proxy(user_input[CONF_PROXY_ID])
+            if proxy.logical_device_id != self._logical_device_id:
+                raise ValueError(proxy.id)
+            await self.config_entry.runtime_data.async_delete_proxy(proxy.id)
             return self.async_create_entry(data={})
         return self.async_show_form(
             step_id="delete_proxy",
@@ -232,48 +292,22 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
             },
         )
 
-    def _device_selector(self) -> selector.SelectSelector:
-        """Return a selector containing integration-owned logical devices."""
-        device_names = self._logical_device_names()
-        logical_devices = sorted(
-            self.config_entry.runtime_data.logical_devices,
-            key=lambda device: (
-                device_names[device.id].casefold(),
-                device_names[device.id],
-                device.id,
-            ),
-        )
-        return selector.SelectSelector(
-            selector.SelectSelectorConfig(
-                options=[
-                    selector.SelectOptionDict(
-                        value=device.id,
-                        label=device_names[device.id],
-                    )
-                    for device in logical_devices
-                ],
-                mode=selector.SelectSelectorMode.DROPDOWN,
-            )
-        )
-
     def _proxy_selector(self) -> selector.SelectSelector:
-        """Return a selector containing integration-owned proxies."""
+        """Return a selector containing proxies for the selected logical device."""
         manager = self.config_entry.runtime_data
-        device_names = self._logical_device_names()
         proxy_names = {
             proxy.id: manager.get_proxy_name(proxy.id) for proxy in manager.proxies
         }
-        proxies_by_name = sorted(
+        proxies = sorted(
             (
-                (device_names[proxy.logical_device_id], proxy)
+                proxy
                 for proxy in manager.proxies
+                if proxy.logical_device_id == self._logical_device_id
             ),
-            key=lambda item: (
-                item[0].casefold(),
-                proxy_names[item[1].id].casefold(),
-                item[0],
-                proxy_names[item[1].id],
-                item[1].id,
+            key=lambda proxy: (
+                proxy_names[proxy.id].casefold(),
+                proxy_names[proxy.id],
+                proxy.id,
             ),
         )
         return selector.SelectSelector(
@@ -281,9 +315,9 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
                 options=[
                     selector.SelectOptionDict(
                         value=proxy.id,
-                        label=f"{device_name} / {proxy_names[proxy.id]}",
+                        label=proxy_names[proxy.id],
                     )
-                    for device_name, proxy in proxies_by_name
+                    for proxy in proxies
                 ],
                 mode=selector.SelectSelectorMode.DROPDOWN,
             )

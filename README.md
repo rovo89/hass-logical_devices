@@ -197,6 +197,8 @@ The MVP will provide:
   editing for names and areas
 - UI-based proxy creation, source rebinding, and deletion, with native Home Assistant
   entity editing for names
+- Device-scoped Configure flow that separates Logical Device creation from management
+  of an existing Logical Device and its proxies
 - Stable logical-device and proxy identities across restarts and renames
 - Runtime changes without requiring a Home Assistant restart
 - Event-driven state synchronization

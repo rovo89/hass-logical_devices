@@ -16,7 +16,6 @@ from custom_components.logical_devices.const import (
     ACTION_REBIND_PROXY,
     CONF_ACTION,
     CONF_BACKING_ENTITY_ID,
-    CONF_DEVICE_ID,
     CONF_PROXY_ID,
     DOMAIN,
 )
@@ -180,23 +179,29 @@ def _flow(
     return hass, flow, manager, config_entries
 
 
+async def _select_device(
+    flow: LogicalDevicesOptionsFlow,
+    logical_device_id: str = "device-id",
+) -> dict[str, Any]:
+    """Select a logical device and return its scoped action form."""
+    return cast(
+        "dict[str, Any]",
+        await flow.async_step_init({CONF_ACTION: logical_device_id}),
+    )
+
+
 async def test_create_proxy_action_routes_to_native_form(tmp_path: Path) -> None:
     """The management menu exposes proxy creation when a device exists."""
     _, flow, _, _ = _flow(tmp_path)
 
-    result = await flow.async_step_init({CONF_ACTION: ACTION_CREATE_PROXY})
+    await _select_device(flow)
+    result = await flow.async_step_device({CONF_ACTION: ACTION_CREATE_PROXY})
     result_data = cast("dict[str, Any]", result)
 
     assert result_data["type"] == "form"
     assert result_data["step_id"] == "create_proxy"
     schema = result_data["data_schema"]
-    assert schema(
-        {
-            CONF_DEVICE_ID: "device-id",
-            CONF_BACKING_ENTITY_ID: "sensor.source",
-        }
-    ) == {
-        CONF_DEVICE_ID: "device-id",
+    assert schema({CONF_BACKING_ENTITY_ID: "sensor.source"}) == {
         CONF_BACKING_ENTITY_ID: "sensor.source",
     }
 
@@ -214,8 +219,10 @@ async def test_create_logical_device_uses_native_defaults(tmp_path: Path) -> Non
     assert manager.logical_device_creations == 1
 
 
-async def test_management_menu_omits_native_device_edits(tmp_path: Path) -> None:
-    """Name and area edits are delegated to Home Assistant's device screen."""
+async def test_management_menu_offers_creation_and_existing_devices(
+    tmp_path: Path,
+) -> None:
+    """The first screen separates creation from selecting a device to edit."""
     _, flow, _, _ = _flow(tmp_path)
 
     result = cast("dict[str, Any]", await flow.async_step_init())
@@ -224,16 +231,14 @@ async def test_management_menu_omits_native_device_edits(tmp_path: Path) -> None
         field for key, field in schema.schema.items() if key.schema == CONF_ACTION
     )
 
-    assert {option["value"] for option in action_selector.config["options"]} == {
-        "create",
-        "create_proxy",
-        "rebind_proxy",
-        "delete_proxy",
-    }
+    assert action_selector.config["options"] == [
+        {"value": "create", "label": "Create logical device"},
+        {"value": "device-id", "label": "Pump"},
+    ]
 
 
-async def test_create_proxy_sorts_logical_device_selector(tmp_path: Path) -> None:
-    """The logical-device dropdown starts with the first sorted device."""
+async def test_management_menu_sorts_logical_devices(tmp_path: Path) -> None:
+    """The first screen sorts existing logical devices after creation."""
     _, flow, manager, _ = _flow(tmp_path)
     manager.logical_devices = (
         LogicalDevice("device-z"),
@@ -241,17 +246,56 @@ async def test_create_proxy_sorts_logical_device_selector(tmp_path: Path) -> Non
     )
     manager.device_names = {"device-z": "Zebra", "device-a": "Alpaca"}
 
-    result = cast("dict[str, Any]", await flow.async_step_create_proxy())
+    result = cast("dict[str, Any]", await flow.async_step_init())
     schema = result["data_schema"]
-    device_selector = next(
-        field for key, field in schema.schema.items() if key.schema == CONF_DEVICE_ID
+    action_selector = next(
+        field for key, field in schema.schema.items() if key.schema == CONF_ACTION
     )
 
-    assert device_selector.config["options"] == [
+    assert action_selector.config["options"] == [
+        {"value": "create", "label": "Create logical device"},
         {"value": "device-a", "label": "Alpaca"},
         {"value": "device-z", "label": "Zebra"},
     ]
-    assert device_selector.config["sort"] is False
+
+
+async def test_device_action_menu_is_scoped_to_selected_device(
+    tmp_path: Path,
+) -> None:
+    """The second screen exposes operations for the selected device."""
+    _, flow, _, _ = _flow(tmp_path)
+
+    result = await _select_device(flow)
+    schema = result["data_schema"]
+    action_selector = next(
+        field for key, field in schema.schema.items() if key.schema == CONF_ACTION
+    )
+
+    assert result["step_id"] == "device"
+    assert {option["value"] for option in action_selector.config["options"]} == {
+        "create_proxy",
+        "rebind_proxy",
+        "delete_proxy",
+    }
+
+
+async def test_device_without_proxies_offers_only_proxy_creation(
+    tmp_path: Path,
+) -> None:
+    """Proxy management actions stay hidden when the selected device has none."""
+    _, flow, manager, _ = _flow(tmp_path)
+    manager.proxies = ()
+    manager.proxy_names = {}
+
+    result = await _select_device(flow)
+    schema = result["data_schema"]
+    action_selector = next(
+        field for key, field in schema.schema.items() if key.schema == CONF_ACTION
+    )
+
+    assert action_selector.config["options"] == [
+        {"value": "create_proxy", "label": "Create proxy"}
+    ]
 
 
 async def test_create_proxy_persists_registry_identity_and_reloads(
@@ -259,12 +303,12 @@ async def test_create_proxy_persists_registry_identity_and_reloads(
 ) -> None:
     """A valid source is persisted with registry identity and appears at runtime."""
     _, flow, manager, config_entries = _flow(tmp_path)
+    await _select_device(flow)
     registry = FakeEntityRegistry(FakeRegistryEntry("registry-id", "mqtt"))
 
     with patch.object(er, "async_get", return_value=registry):
         result = await flow.async_step_create_proxy(
             {
-                CONF_DEVICE_ID: "device-id",
                 CONF_BACKING_ENTITY_ID: "sensor.source",
             }
         )
@@ -287,7 +331,8 @@ async def test_rebind_proxy_uses_two_steps_and_persists_registry_identity(
     """Rebinding selects a proxy before accepting a same-platform source."""
     _, flow, manager, config_entries = _flow(tmp_path)
 
-    select_proxy = await flow.async_step_init({CONF_ACTION: ACTION_REBIND_PROXY})
+    await _select_device(flow)
+    select_proxy = await flow.async_step_device({CONF_ACTION: ACTION_REBIND_PROXY})
     select_proxy_data = cast("dict[str, Any]", select_proxy)
     assert select_proxy_data["type"] == "form"
     assert select_proxy_data["step_id"] == "rebind_proxy"
@@ -317,8 +362,8 @@ async def test_rebind_proxy_uses_two_steps_and_persists_registry_identity(
     assert config_entries.reloads == ["config-entry-id"]
 
 
-async def test_rebind_proxy_sorts_by_device_then_entity(tmp_path: Path) -> None:
-    """The proxy dropdown groups devices and sorts entities within each group."""
+async def test_rebind_proxy_lists_only_selected_device_entities(tmp_path: Path) -> None:
+    """The proxy dropdown sorts and scopes entities to the selected device."""
     _, flow, manager, _ = _flow(tmp_path)
     manager.logical_devices = (
         LogicalDevice("water"),
@@ -358,6 +403,7 @@ async def test_rebind_proxy_sorts_by_device_then_entity(tmp_path: Path) -> None:
         "battery-charge": "Charge",
     }
 
+    await _select_device(flow, "battery")
     result = cast("dict[str, Any]", await flow.async_step_rebind_proxy())
     schema = result["data_schema"]
     proxy_selector = next(
@@ -365,13 +411,11 @@ async def test_rebind_proxy_sorts_by_device_then_entity(tmp_path: Path) -> None:
     )
 
     assert proxy_selector.config["options"] == [
-        {"value": "battery-charge", "label": "Battery Bank / Charge"},
+        {"value": "battery-charge", "label": "Charge"},
         {
             "value": "battery-temperature",
-            "label": "Battery Bank / Temperature",
+            "label": "Temperature",
         },
-        {"value": "water-current", "label": "Water Pump / Current"},
-        {"value": "water-voltage", "label": "Water Pump / Voltage"},
     ]
 
 
@@ -390,6 +434,7 @@ async def test_rebind_proxy_rejects_invalid_sources(
 ) -> None:
     """Cross-domain, self-proxy, and missing rebind sources are rejected."""
     _, flow, manager, config_entries = _flow(tmp_path)
+    await _select_device(flow)
     await flow.async_step_rebind_proxy({CONF_PROXY_ID: "proxy-id"})
     registry = FakeEntityRegistry(registry_entry)
 
@@ -409,7 +454,8 @@ async def test_delete_proxy_uses_confirmation_form(tmp_path: Path) -> None:
     """The delete action confirms and delegates full cleanup to the manager."""
     _, flow, manager, config_entries = _flow(tmp_path)
 
-    form = await flow.async_step_init({CONF_ACTION: ACTION_DELETE_PROXY})
+    await _select_device(flow)
+    form = await flow.async_step_device({CONF_ACTION: ACTION_DELETE_PROXY})
     form_data = cast("dict[str, Any]", form)
     assert form_data["type"] == "form"
     assert form_data["step_id"] == "delete_proxy"
@@ -442,12 +488,12 @@ async def test_create_proxy_rejects_invalid_backing_entities(
 ) -> None:
     """Unsupported, self-referential, and missing sources are rejected."""
     _, flow, manager, config_entries = _flow(tmp_path)
+    await _select_device(flow)
     registry = FakeEntityRegistry(registry_entry)
 
     with patch.object(er, "async_get", return_value=registry):
         result = await flow.async_step_create_proxy(
             {
-                CONF_DEVICE_ID: "device-id",
                 CONF_BACKING_ENTITY_ID: backing_entity_id,
             }
         )

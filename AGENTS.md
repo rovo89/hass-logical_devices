@@ -154,6 +154,8 @@ Implemented:
   registry identity capture, source validation, and immediate runtime reload
 - Native proxy-deletion options flow with persistent, entity-registry, and runtime
   cleanup that preserves backing entities and parent logical devices
+- Device-scoped options flow that separates Logical Device creation from management
+  actions for a selected Logical Device and its proxies
 - Config-entry setup, failure cleanup, platform forwarding, unload, stored-device
   reconciliation, and reload identity tests
 - Official Home Assistant pytest harness with full persisted sensor and binary-sensor
