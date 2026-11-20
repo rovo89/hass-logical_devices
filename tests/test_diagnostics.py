@@ -5,7 +5,6 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 from unittest.mock import Mock, patch
 
-from homeassistant.components.diagnostics import REDACTED
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
@@ -111,10 +110,10 @@ async def test_healthy_diagnostics_are_structural_and_redacted(tmp_path: Path) -
         "switch": 0,
     }
     proxy_diagnostics = diagnostics["proxies"][0]
-    assert proxy_diagnostics["proxy_id"] == REDACTED
-    assert proxy_diagnostics["logical_device_id"] == REDACTED
-    assert proxy_diagnostics["proxy_entity_id"] == REDACTED
-    assert proxy_diagnostics["resolved_backing_entity_id"] == REDACTED
+    assert proxy_diagnostics["proxy_id"] == "item01"
+    assert proxy_diagnostics["logical_device_id"] == "item02"
+    assert proxy_diagnostics["proxy_entity_id"] == "item03"
+    assert proxy_diagnostics["resolved_backing_entity_id"] == "item04"
     assert proxy_diagnostics["logical_device_exists"]
     assert proxy_diagnostics["proxy_registry_entry_exists"]
     assert proxy_diagnostics["backing_registry_entry_exists"]
@@ -136,6 +135,58 @@ async def test_healthy_diagnostics_are_structural_and_redacted(tmp_path: Path) -
         "118.27",
         "private_attribute",
         "private-value",
+    ):
+        assert private_value not in serialized
+
+
+async def test_diagnostic_aliases_preserve_identifier_relationships(
+    tmp_path: Path,
+) -> None:
+    """Repeated identifiers share aliases without exposing their values."""
+    hass = _hass(tmp_path)
+    device = LogicalDevice("shared-device-id")
+    proxies = (
+        ProxyDefinition(
+            id="first-proxy-id",
+            logical_device_id=device.id,
+            platform="sensor",
+            backing_entity_id="sensor.shared_source",
+        ),
+        ProxyDefinition(
+            id="second-proxy-id",
+            logical_device_id=device.id,
+            platform="sensor",
+            backing_entity_id="sensor.shared_source",
+        ),
+    )
+    hass.states.async_set("sensor.shared_source", "42")
+    registry = FakeEntityRegistry(
+        proxy_entity_ids={
+            ("sensor", "logical_devices", proxies[0].id): "sensor.first_proxy",
+            ("sensor", "logical_devices", proxies[1].id): "sensor.second_proxy",
+        }
+    )
+
+    with patch.object(er, "async_get", return_value=registry):
+        diagnostics = await async_get_config_entry_diagnostics(
+            hass,
+            _entry((device,), proxies),
+        )
+
+    first, second = diagnostics["proxies"]
+    assert first["proxy_id"] != second["proxy_id"]
+    assert first["proxy_entity_id"] != second["proxy_entity_id"]
+    assert first["logical_device_id"] == second["logical_device_id"]
+    assert first["resolved_backing_entity_id"] == second["resolved_backing_entity_id"]
+
+    serialized = json.dumps(diagnostics)
+    for private_value in (
+        "shared-device-id",
+        "first-proxy-id",
+        "second-proxy-id",
+        "sensor.shared_source",
+        "sensor.first_proxy",
+        "sensor.second_proxy",
     ):
         assert private_value not in serialized
 

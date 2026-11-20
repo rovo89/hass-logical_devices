@@ -1,9 +1,9 @@
 """Diagnostics support for Logical Devices."""
 
 from collections import Counter
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from homeassistant.components.diagnostics import REDACTED
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
@@ -16,6 +16,27 @@ if TYPE_CHECKING:
     from .models import ProxyDefinition
 
 
+class _DiagnosticAliases:
+    """Assign report-scoped aliases to sensitive identifiers."""
+
+    def __init__(self) -> None:
+        self._aliases: dict[str, str] = {}
+
+    def alias(self, value: str) -> str:
+        """Return the same non-identifying alias for each repeated value."""
+        if value not in self._aliases:
+            self._aliases[value] = f"item{len(self._aliases) + 1:02d}"
+        return self._aliases[value]
+
+
+@dataclass(frozen=True, slots=True)
+class _DiagnosticsContext:
+    """Shared state used while building one diagnostics report."""
+
+    logical_device_ids: set[str]
+    aliases: _DiagnosticAliases
+
+
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant,
     entry: LogicalDevicesConfigEntry,
@@ -25,6 +46,7 @@ async def async_get_config_entry_diagnostics(
     logical_device_ids = {device.id for device in manager.logical_devices}
     entity_registry = er.async_get(hass)
     platform_counts = Counter(proxy.platform for proxy in manager.proxies)
+    context = _DiagnosticsContext(logical_device_ids, _DiagnosticAliases())
 
     return {
         "config_entry_version": entry.version,
@@ -41,7 +63,7 @@ async def async_get_config_entry_diagnostics(
                 hass,
                 entity_registry,
                 proxy,
-                logical_device_ids,
+                context,
                 index=index,
             )
             for index, proxy in enumerate(manager.proxies)
@@ -53,7 +75,7 @@ def _proxy_diagnostics(
     hass: HomeAssistant,
     entity_registry: er.EntityRegistry,
     proxy: ProxyDefinition,
-    logical_device_ids: set[str],
+    context: _DiagnosticsContext,
     *,
     index: int,
 ) -> dict[str, Any]:
@@ -83,8 +105,9 @@ def _proxy_diagnostics(
         else None
     )
     warnings: list[str] = []
+    aliases = context.aliases
 
-    if proxy.logical_device_id not in logical_device_ids:
+    if proxy.logical_device_id not in context.logical_device_ids:
         warnings.append("missing_logical_device")
     if proxy_entity_id is None:
         warnings.append("missing_proxy_registry_entry")
@@ -101,12 +124,14 @@ def _proxy_diagnostics(
 
     return {
         "index": index,
-        "proxy_id": REDACTED,
+        "proxy_id": aliases.alias(proxy.id),
         "platform": proxy.platform,
-        "logical_device_id": REDACTED,
-        "logical_device_exists": proxy.logical_device_id in logical_device_ids,
+        "logical_device_id": aliases.alias(proxy.logical_device_id),
+        "logical_device_exists": proxy.logical_device_id in context.logical_device_ids,
         "proxy_registry_entry_exists": proxy_entity_id is not None,
-        "proxy_entity_id": REDACTED if proxy_entity_id is not None else None,
+        "proxy_entity_id": (
+            aliases.alias(proxy_entity_id) if proxy_entity_id is not None else None
+        ),
         "backing_registry_id_stored": proxy.backing_entity_registry_id is not None,
         "backing_registry_entry_exists": (
             backing_registry_entry is not None
@@ -114,7 +139,9 @@ def _proxy_diagnostics(
             else None
         ),
         "resolved_backing_entity_id": (
-            REDACTED if resolved_backing_entity_id is not None else None
+            aliases.alias(resolved_backing_entity_id)
+            if resolved_backing_entity_id is not None
+            else None
         ),
         "backing_entity_exists": backing_state is not None,
         "backing_available": (
