@@ -12,7 +12,7 @@ Repository: <https://forgejo.goldenranch.app/sarah/hass-logical_devices>
 
 > [!WARNING]
 > Logical Devices is in early development. The storage model and logical-device
-> management foundation, all three initial proxy platforms, and proxy CRUD exist,
+> management foundation, all four initial proxy platforms, and proxy CRUD exist,
 > but public distribution is intentionally deferred during dogfooding. Do not install
 > this repository on a production Home Assistant instance unless you are prepared to
 > test incomplete software and recover from breaking changes.
@@ -213,10 +213,10 @@ Initial proxy platforms:
 
 - Sensor
 - Binary sensor
+- Number, including `set_value` delegation
 - Switch, including `turn_on` and `turn_off` delegation
 
-Potential later platforms include number, select, button, light, fan, cover, and
-climate.
+Potential later platforms include select, button, light, fan, cover, and climate.
 
 The MVP will not include computed entities, expression engines, automatic device
 imports, multi-source fallbacks, or a separate database.
@@ -245,6 +245,9 @@ Implemented:
   availability, and unload cleanup
 - Live binary-sensor proxies with stable identities, logical-device association,
   mirrored state and device class, availability, and unload cleanup
+- Live number proxies with stable identities, logical-device association, mirrored
+  value, range, step, mode, unit, device class, availability, command forwarding,
+  and unload cleanup
 - Live switch proxies with stable identities, logical-device association, mirrored
   state and availability, command forwarding, and unload cleanup
 - Native proxy-creation form with supported-domain filtering, backing-registry
@@ -295,7 +298,7 @@ The Configure dialog creates Logical Devices and manages proxy creation, source
 rebinding, and deletion for a selected Logical Device. Use native Home Assistant
 device settings to edit names and areas or delete a Logical Device, and native entity
 settings to rename Proxy Entities. The integration exposes live sensor, binary-sensor,
-and switch proxies. Supported release packaging remains deferred.
+number, and switch proxies. Supported release packaging remains deferred.
 
 ## Development
 
@@ -396,7 +399,7 @@ flowchart TB
     storage["Versioned storage"]
     logical_lifecycle["Logical-device lifecycle"]
     proxy_lifecycle["Proxy-definition lifecycle"]
-    platforms["Sensor, binary-sensor, and switch platforms"]
+    platforms["Sensor, binary-sensor, number, and switch platforms"]
     resolver["Backing entity resolver"]
     diagnostics["Privacy-preserving config-entry diagnostics"]
 

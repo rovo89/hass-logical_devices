@@ -1,8 +1,10 @@
 """Integration tests using Home Assistant's real config-entry runtime."""
 
+from homeassistant.components.number import ATTR_MAX, ATTR_MIN, ATTR_STEP
 from homeassistant.components.sensor import ATTR_OPTIONS
 from homeassistant.const import (
     ATTR_DEVICE_CLASS,
+    ATTR_MODE,
     ATTR_UNIT_OF_MEASUREMENT,
     EVENT_STATE_CHANGED,
     STATE_OFF,
@@ -29,6 +31,9 @@ LOGICAL_DEVICE_ID = "water-pump"
 SENSOR_PROXY_ID = "voltage-proxy"
 ENUM_SENSOR_PROXY_ID = "charge-state-proxy"
 BINARY_SENSOR_PROXY_ID = "running-proxy"
+NUMBER_PROXY_ID = "level-proxy"
+NUMBER_MAX_VALUE = 10
+NUMBER_UPDATED_VALUE = 7
 
 
 def _register_logical_device(
@@ -287,6 +292,102 @@ async def test_binary_sensor_proxy_survives_real_config_entry_reload(
     assert resumed_state is not None
     assert resumed_state.state == STATE_ON
     assert len(proxy_state_changes) == 1
+
+
+async def test_number_proxy_survives_real_config_entry_reload(
+    hass: HomeAssistant,
+) -> None:
+    """A persisted number mirrors capabilities and preserves identity on reload."""
+    persisted = IntegrationData(
+        logical_devices=(LogicalDevice(id=LOGICAL_DEVICE_ID),),
+        proxies=(
+            ProxyDefinition(
+                id=NUMBER_PROXY_ID,
+                logical_device_id=LOGICAL_DEVICE_ID,
+                platform="number",
+                backing_entity_id="number.backing_level",
+            ),
+        ),
+    )
+    store = Store[dict[str, list[dict[str, str | None]]]](
+        hass,
+        STORAGE_VERSION,
+        f"{DOMAIN}.{CONFIG_ENTRY_ID}",
+    )
+    await store.async_save(persisted.as_dict())
+
+    backing_entity_id = "number.backing_level"
+    hass.states.async_set(
+        backing_entity_id,
+        "1",
+        {
+            ATTR_MIN: 1,
+            ATTR_MAX: NUMBER_MAX_VALUE,
+            ATTR_STEP: 1,
+            ATTR_MODE: "slider",
+        },
+    )
+    await hass.async_block_till_done()
+
+    entry = MockConfigEntry(
+        data={},
+        domain=DOMAIN,
+        source="user",
+        title="Logical Devices",
+        unique_id=DOMAIN,
+        entry_id=CONFIG_ENTRY_ID,
+    )
+    entry.add_to_hass(hass)
+    _register_logical_device(hass, entry, "Water Pump")
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    proxy_entity_id = _assert_proxy_registered(
+        hass,
+        platform=Platform.NUMBER,
+        proxy_id=NUMBER_PROXY_ID,
+        original_name="Backing Level",
+        config_entry_id=entry.entry_id,
+    )
+    proxy_state = hass.states.get(proxy_entity_id)
+    assert proxy_state is not None
+    assert float(proxy_state.state) == 1
+    assert proxy_state.attributes[ATTR_MIN] == 1
+    assert proxy_state.attributes[ATTR_MAX] == NUMBER_MAX_VALUE
+    assert proxy_state.attributes[ATTR_STEP] == 1
+    assert proxy_state.attributes[ATTR_MODE] == "slider"
+
+    hass.states.async_set(
+        backing_entity_id,
+        str(NUMBER_UPDATED_VALUE),
+        {
+            ATTR_MIN: 1,
+            ATTR_MAX: NUMBER_MAX_VALUE,
+            ATTR_STEP: 1,
+            ATTR_MODE: "slider",
+        },
+    )
+    await hass.async_block_till_done()
+    updated_state = hass.states.get(proxy_entity_id)
+    assert updated_state is not None
+    assert float(updated_state.state) == NUMBER_UPDATED_VALUE
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert (
+        er.async_get(hass).async_get_entity_id(
+            Platform.NUMBER,
+            DOMAIN,
+            NUMBER_PROXY_ID,
+        )
+        == proxy_entity_id
+    )
+    reloaded_state = hass.states.get(proxy_entity_id)
+    assert reloaded_state is not None
+    assert float(reloaded_state.state) == NUMBER_UPDATED_VALUE
 
 
 async def test_enum_sensor_proxy_publishes_backing_options(

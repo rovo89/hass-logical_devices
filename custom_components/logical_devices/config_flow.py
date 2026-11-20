@@ -29,6 +29,7 @@ if TYPE_CHECKING:
 
 SUPPORTED_PROXY_DOMAINS: tuple[ProxyPlatform, ...] = (
     "binary_sensor",
+    "number",
     "sensor",
     "switch",
 )
@@ -424,6 +425,8 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
         domain = entity_id.partition(".")[0]
         if domain == "binary_sensor":
             return "binary_sensor"
+        if domain == "number":
+            return "number"
         if domain == "sensor":
             return "sensor"
         if domain == "switch":

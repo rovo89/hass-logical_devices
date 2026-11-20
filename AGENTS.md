@@ -78,9 +78,10 @@ Initial proxy platforms:
 
 - `sensor`
 - `binary_sensor`
+- `number`
 - `switch`
 
-Later platforms may include number, select, button, light, fan, cover, and climate.
+Later platforms may include select, button, light, fan, cover, and climate.
 Keep shared management and source-resolution logic platform-independent.
 
 Out of scope for the MVP:
@@ -103,6 +104,8 @@ Out of scope for the MVP:
   effective display precision, availability, and only attributes appropriate for a
   sensor.
 - Binary sensors mirror binary state, device class, and availability.
+- Numbers mirror native value, minimum, maximum, step, mode, native unit, device
+  class, and availability, and delegate `set_value` to the backing number.
 - Switches mirror on/off state and delegate `turn_on` and `turn_off` to the backing
   switch.
 - Do not blindly copy backing entity attributes.
@@ -142,12 +145,15 @@ Implemented:
   cleanup when a logical device is deleted
 - Registry-aware backing entity resolution, rename tracking, state subscriptions,
   rebinding, and idempotent cleanup
-- Config-entry forwarding and unloading for all three initial proxy platforms
+- Config-entry forwarding and unloading for all four initial proxy platforms
 - Live sensor proxies with stable identity, logical-device association, state and
   unit, device-class, enum-option, state-class, and display-precision mirroring,
   availability, and subscription cleanup
 - Live binary-sensor proxies with stable identity, logical-device association, state
   and device-class mirroring, availability, and subscription cleanup
+- Live number proxies with stable identity, logical-device association, value, range,
+  step, mode, unit, and device-class mirroring, availability, registry-aware command
+  forwarding, and cleanup
 - Live switch proxies with stable identity, logical-device association, state and
   availability mirroring, registry-aware command forwarding, and cleanup
 - Native proxy-creation options flow with supported-domain filtering, registry
@@ -190,6 +196,7 @@ custom_components/logical_devices/
   diagnostics.py    Redacted config-entry structural diagnostics
   manager.py        Logical-device and proxy-definition lifecycle
   models.py         Strict persistent models and validation
+  number.py         Live number proxy platform and command forwarding
   proxy_name.py     Home Assistant-native initial proxy naming
   sensor.py         Live sensor proxy platform
   switch.py         Live switch proxy platform and command forwarding

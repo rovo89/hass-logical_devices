@@ -300,6 +300,7 @@ async def test_delete_logical_device_cleans_up_live_proxy_lifecycle(
     deleted_proxies = (
         _proxy("sensor-proxy", deleted_device.id, "sensor"),
         _proxy("binary-proxy", deleted_device.id, "binary_sensor"),
+        _proxy("number-proxy", deleted_device.id, "number"),
         _proxy("switch-proxy", deleted_device.id, "switch"),
     )
     retained_proxy = _proxy("retained-proxy", retained_device.id, "sensor")
@@ -342,6 +343,7 @@ async def test_delete_logical_device_cleans_up_live_proxy_lifecycle(
     assert entity_registry.removed == [
         "sensor.sensor-proxy",
         "binary_sensor.binary-proxy",
+        "number.number-proxy",
         "switch.switch-proxy",
     ]
     assert "sensor.retained-proxy" not in entity_registry.removed

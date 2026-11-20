@@ -247,9 +247,10 @@ async def test_removal_stops_backing_updates(tmp_path: Path) -> None:
 
 
 def test_all_initial_proxy_platforms_are_forwarded() -> None:
-    """Config entry setup forwards all three initial proxy platforms."""
+    """Config entry setup forwards all initial proxy platforms."""
     assert PLATFORMS == (
         Platform.BINARY_SENSOR,
+        Platform.NUMBER,
         Platform.SENSOR,
         Platform.SWITCH,
     )

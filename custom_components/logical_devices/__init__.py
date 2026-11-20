@@ -12,6 +12,7 @@ type LogicalDevicesConfigEntry = ConfigEntry[LogicalDeviceManager]
 
 PLATFORMS: tuple[Platform, ...] = (
     Platform.BINARY_SENSOR,
+    Platform.NUMBER,
     Platform.SENSOR,
     Platform.SWITCH,
 )

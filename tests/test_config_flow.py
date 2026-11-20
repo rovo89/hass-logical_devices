@@ -377,6 +377,28 @@ async def test_create_proxy_persists_registry_identity_and_reloads(
     assert config_entries.reloads == ["config-entry-id"]
 
 
+async def test_create_number_proxy_is_supported(tmp_path: Path) -> None:
+    """A number source creates a number proxy definition."""
+    _, flow, manager, _ = _flow(tmp_path)
+    await _select_device(flow)
+    registry = FakeEntityRegistry(FakeRegistryEntry("number-registry-id", "mqtt"))
+
+    with patch.object(er, "async_get", return_value=registry):
+        result = await flow.async_step_create_proxy(
+            {CONF_BACKING_ENTITY_ID: "number.heater_level"}
+        )
+
+    assert cast("dict[str, Any]", result)["type"] == "create_entry"
+    assert manager.created == [
+        {
+            "logical_device_id": "device-id",
+            "platform": "number",
+            "backing_entity_id": "number.heater_level",
+            "backing_entity_registry_id": "number-registry-id",
+        }
+    ]
+
+
 async def test_rebind_proxy_uses_two_steps_and_persists_registry_identity(
     tmp_path: Path,
 ) -> None:
