@@ -56,7 +56,7 @@ physical, software-defined, or virtual.
   separate database.
 - Logical-device and proxy identities are generated UUIDs.
 - Persist logical-device identity only; Home Assistant's device registry is
-  authoritative for logical-device names and areas.
+  authoritative for logical-device names, areas, and descriptive metadata.
 - Home Assistant's entity registry is authoritative for proxy names. Do not persist
   proxy display names in integration storage.
 - A proxy's initial native name is the backing device name plus backing entity name
@@ -124,6 +124,9 @@ Out of scope for the MVP:
 - A dedicated management panel is deferred until the backend lifecycle is proven.
 - Keep managers independent of the temporary options-flow UI so a future WebSocket
   API and panel can replace it cleanly.
+- Keep Logical Device names, areas, and descriptive metadata in Home Assistant's
+  device registry. The Configure flow may edit manufacturer, model, model ID,
+  hardware version, software version, and serial number.
 - Logical-device and proxy deletion must require explicit confirmation.
 - UI copy may show backing device information for identification, but must never imply
   that the backing device is assigned to a logical device.
@@ -135,10 +138,15 @@ Implemented:
 - Loadable custom-integration scaffold and singleton config flow
 - Local transparent integration branding at standard and high-DPI resolutions
 - Versioned storage models
-- Persistent logical-device identities; names and areas remain registry-owned
+- Persistent logical-device identities; names, areas, and descriptive metadata remain
+  registry-owned
 - Home Assistant device-registry creation, lookup, and removal
 - Logical-device creation through Configure and deletion through Home Assistant's
-  native device menu, with the device registry authoritative for names and areas
+  native device menu, with the device registry authoritative for names, areas, and
+  descriptive metadata
+- Native Logical Device detail editing for manufacturer, model, model ID, hardware
+  version, software version, and serial number, with those values remaining
+  device-registry-owned
 - Persistent proxy identities and backing references; names remain registry-owned
 - Manager-level proxy create, lookup, rebind, and delete operations
 - Cascading proxy-definition, live-entity, entity-registry, and device-registry
@@ -164,20 +172,21 @@ Implemented:
   cleanup that preserves backing entities and parent logical devices
 - Radio-based initial Configure form that separates Logical Device creation from
   modification, followed by area-qualified Logical Device selection and
-  device-scoped proxy creation or modification, Proxy Entity selection, and
-  modification actions
+  device-scoped detail editing or proxy creation and modification, Proxy Entity
+  selection, and modification actions
 - Config-entry setup, failure cleanup, platform forwarding, unload, stored-device
   reconciliation, and reload identity tests
-- Official Home Assistant pytest harness with full persisted sensor and binary-sensor
-  setup, state-update, enum-option, unavailable/missing-source, unload, reload,
-  registry, identity, and listener-resumption lifecycle coverage
+- Official Home Assistant pytest harness with full persisted sensor, binary-sensor,
+  and number setup, state-update, enum-option, unavailable/missing-source, unload,
+  reload, registry, identity, and listener-resumption lifecycle coverage
 - Privacy-preserving config-entry diagnostics for proxy and registry health
 - Python 3.14 Nix development shell and locked Python dependencies
 - Ruff, strict mypy, pytest, VS Code tasks, `nixd`, and `nixfmt`
 
 Not yet implemented:
 
-- Full-runtime lifecycle coverage for switch proxies and management-flow scenarios
+- Full-runtime lifecycle coverage for switch proxies and end-to-end management-flow
+  scenarios
 - Release packaging, GitHub mirroring, and HACS distribution (deferred)
 
 There is no fixed feature milestone during dogfooding. Prioritize concrete findings
@@ -195,7 +204,7 @@ custom_components/logical_devices/
   config_flow.py    Initial setup and temporary native management UI
   const.py          Integration constants
   diagnostics.py    Redacted config-entry structural diagnostics
-  manager.py        Logical-device and proxy-definition lifecycle
+  manager.py        Logical-device, device-metadata, and proxy-definition lifecycle
   models.py         Strict persistent models and validation
   number.py         Live number proxy platform and command forwarding
   proxy_name.py     Home Assistant-native initial proxy naming
@@ -206,7 +215,7 @@ custom_components/logical_devices/
   translations/     Localized UI strings
 tests/
   conftest.py        Official Home Assistant pytest harness configuration
-  test_runtime.py    Full-runtime sensor and binary-sensor lifecycle coverage
+  test_runtime.py    Full-runtime sensor, binary-sensor, and number lifecycle coverage
   test_*.py          Focused unit and lifecycle tests
 flake.nix            Canonical development shell and Nix checks
 flake.lock           Locked Nix inputs

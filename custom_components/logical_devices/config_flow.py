@@ -13,16 +13,25 @@ from .const import (
     ACTION_CREATE,
     ACTION_CREATE_PROXY,
     ACTION_DELETE_PROXY,
+    ACTION_EDIT_DEVICE_DETAILS,
     ACTION_MODIFY,
     ACTION_MODIFY_PROXY,
     ACTION_REBIND_PROXY,
     CONF_ACTION,
     CONF_BACKING_ENTITY_ID,
     CONF_DEVICE_ID,
+    CONF_HARDWARE_VERSION,
+    CONF_MANUFACTURER,
+    CONF_MODEL,
+    CONF_MODEL_ID,
     CONF_PROXY_ID,
+    CONF_SERIAL_NUMBER,
+    CONF_SOFTWARE_VERSION,
     DOMAIN,
     INTEGRATION_NAME,
+    MODEL,
 )
+from .manager import LogicalDeviceDetails
 
 if TYPE_CHECKING:
     from .models import ProxyPlatform
@@ -164,7 +173,10 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
         if self._logical_device_id is None:
             return await self.async_step_init()
         manager = self.config_entry.runtime_data
-        actions = {ACTION_CREATE_PROXY: "Create new Proxied Entity"}
+        actions = {
+            ACTION_EDIT_DEVICE_DETAILS: "Edit device details",
+            ACTION_CREATE_PROXY: "Create new Proxied Entity",
+        }
         if any(
             proxy.logical_device_id == self._logical_device_id
             for proxy in manager.proxies
@@ -172,6 +184,7 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
             actions[ACTION_MODIFY_PROXY] = "Modify existing Entity"
         if user_input is not None:
             step = {
+                ACTION_EDIT_DEVICE_DETAILS: self.async_step_edit_device_details,
                 ACTION_CREATE_PROXY: self.async_step_create_proxy,
                 ACTION_MODIFY_PROXY: self.async_step_select_proxy,
             }.get(user_input[CONF_ACTION])
@@ -194,6 +207,77 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
                 }
             ),
         )
+
+    async def async_step_edit_device_details(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Edit descriptive metadata for the selected logical device."""
+        if self._logical_device_id is None:
+            return await self.async_step_init()
+        manager = self.config_entry.runtime_data
+        if user_input is not None:
+            manager.update_details(
+                self._logical_device_id,
+                LogicalDeviceDetails(
+                    manufacturer=self._normalized_required_detail(
+                        user_input[CONF_MANUFACTURER], INTEGRATION_NAME
+                    ),
+                    model=self._normalized_required_detail(
+                        user_input[CONF_MODEL], MODEL
+                    ),
+                    model_id=self._normalized_optional_detail(
+                        user_input.get(CONF_MODEL_ID)
+                    ),
+                    hardware_version=self._normalized_optional_detail(
+                        user_input.get(CONF_HARDWARE_VERSION)
+                    ),
+                    software_version=self._normalized_optional_detail(
+                        user_input.get(CONF_SOFTWARE_VERSION)
+                    ),
+                    serial_number=self._normalized_optional_detail(
+                        user_input.get(CONF_SERIAL_NUMBER)
+                    ),
+                ),
+            )
+            return self.async_create_entry(data={})
+        details = manager.get_details(self._logical_device_id)
+        fields: dict[probatio.Marker, selector.TextSelector] = {
+            probatio.Required(
+                CONF_MANUFACTURER, default=details.manufacturer
+            ): selector.TextSelector(),
+            probatio.Required(
+                CONF_MODEL, default=details.model
+            ): selector.TextSelector(),
+        }
+        for key, value in (
+            (CONF_MODEL_ID, details.model_id),
+            (CONF_HARDWARE_VERSION, details.hardware_version),
+            (CONF_SOFTWARE_VERSION, details.software_version),
+            (CONF_SERIAL_NUMBER, details.serial_number),
+        ):
+            marker = (
+                probatio.Optional(key, default=value)
+                if value is not None
+                else probatio.Optional(key)
+            )
+            fields[marker] = selector.TextSelector()
+        return self.async_show_form(
+            step_id="edit_device_details",
+            data_schema=probatio.Schema(fields),
+        )
+
+    @staticmethod
+    def _normalized_required_detail(value: object, default: str) -> str:
+        """Normalize a required detail, restoring its integration default if blank."""
+        normalized = str(value).strip()
+        return normalized or default
+
+    @staticmethod
+    def _normalized_optional_detail(value: object | None) -> str | None:
+        """Normalize an optional detail, treating blank text as absent."""
+        if value is None:
+            return None
+        return str(value).strip() or None
 
     async def async_step_create_proxy(
         self, user_input: dict[str, Any] | None = None

@@ -10,7 +10,10 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.logical_devices.const import DOMAIN
-from custom_components.logical_devices.manager import LogicalDeviceManager
+from custom_components.logical_devices.manager import (
+    LogicalDeviceDetails,
+    LogicalDeviceManager,
+)
 from custom_components.logical_devices.models import (
     IntegrationData,
     LogicalDevice,
@@ -62,6 +65,12 @@ class FakeMetadataDeviceEntry:
     name: str | None
     name_by_user: str | None = None
     area_id: str | None = None
+    manufacturer: str | None = "Logical Devices"
+    model: str | None = "Logical Device"
+    model_id: str | None = None
+    hw_version: str | None = None
+    sw_version: str | None = None
+    serial_number: str | None = None
 
 
 class FakeMetadataDeviceRegistry:
@@ -99,16 +108,30 @@ class FakeMetadataDeviceRegistry:
         self.entry = FakeMetadataDeviceEntry("registry-id", name)
         return self.entry
 
-    def async_update_device(
+    def async_update_device(  # noqa: PLR0913
         self,
         device_id: str,
         *,
-        area_id: str | None,
+        area_id: str | None = None,
+        manufacturer: str | None = None,
+        model: str | None = None,
+        model_id: str | None = None,
+        hw_version: str | None = None,
+        sw_version: str | None = None,
+        serial_number: str | None = None,
     ) -> FakeMetadataDeviceEntry | None:
-        """Assign native area metadata."""
+        """Assign native device metadata."""
         if self.entry is None or device_id != self.entry.id:
             return None
         self.entry.area_id = area_id
+        if manufacturer is not None:
+            self.entry.manufacturer = manufacturer
+        if model is not None:
+            self.entry.model = model
+        self.entry.model_id = model_id
+        self.entry.hw_version = hw_version
+        self.entry.sw_version = sw_version
+        self.entry.serial_number = serial_number
         return self.entry
 
 
@@ -309,6 +332,57 @@ async def test_get_area_name_uses_native_area_registry(tmp_path: Path) -> None:
         assert manager.get_area_name(logical_device.id) is None
         registry.entry.area_id = "removed-area"
         assert manager.get_area_name(logical_device.id) is None
+
+
+async def test_device_details_are_read_and_updated_in_device_registry(
+    tmp_path: Path,
+) -> None:
+    """Descriptive metadata remains registry-owned and supports clearing fields."""
+    hass = _hass(tmp_path)
+    manager = LogicalDeviceManager(hass, "config-entry-id")
+    logical_device = LogicalDevice("device-id")
+    object.__setattr__(
+        manager,
+        "_data",
+        IntegrationData(logical_devices=(logical_device,)),
+    )
+    registry = FakeMetadataDeviceRegistry()
+    registry.identifier = (DOMAIN, logical_device.id)
+    registry.entry = FakeMetadataDeviceEntry(
+        "registry-id",
+        "Heater",
+        manufacturer="Acme",
+        model="Controller",
+        model_id="old-model-id",
+        hw_version="1",
+        sw_version="2",
+        serial_number="old-serial",
+    )
+
+    with patch.object(dr, "async_get", return_value=registry):
+        assert manager.get_details(logical_device.id) == LogicalDeviceDetails(
+            manufacturer="Acme",
+            model="Controller",
+            model_id="old-model-id",
+            hardware_version="1",
+            software_version="2",
+            serial_number="old-serial",
+        )
+        manager.update_details(
+            logical_device.id,
+            LogicalDeviceDetails(
+                manufacturer="New maker",
+                model="New model",
+                hardware_version="3",
+            ),
+        )
+
+    assert registry.entry.manufacturer == "New maker"
+    assert registry.entry.model == "New model"
+    assert registry.entry.model_id is None
+    assert registry.entry.hw_version == "3"
+    assert registry.entry.sw_version is None
+    assert registry.entry.serial_number is None
 
 
 async def test_reload_preserves_stored_proxy_identity(tmp_path: Path) -> None:

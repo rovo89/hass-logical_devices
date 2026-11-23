@@ -25,6 +25,17 @@
         }
       },
       "device": { "title": "Manage logical device" },
+      "edit_device_details": {
+        "title": "Edit device details",
+        "data": {
+          "manufacturer": "Manufacturer",
+          "model": "Model",
+          "model_id": "Model ID",
+          "hardware_version": "Hardware version",
+          "software_version": "Software version",
+          "serial_number": "Serial number"
+        }
+      },
       "create_proxy": {
         "title": "Create proxy",
         "data": {

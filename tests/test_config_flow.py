@@ -13,15 +13,23 @@ from custom_components.logical_devices.const import (
     ACTION_CREATE,
     ACTION_CREATE_PROXY,
     ACTION_DELETE_PROXY,
+    ACTION_EDIT_DEVICE_DETAILS,
     ACTION_MODIFY,
     ACTION_MODIFY_PROXY,
     ACTION_REBIND_PROXY,
     CONF_ACTION,
     CONF_BACKING_ENTITY_ID,
     CONF_DEVICE_ID,
+    CONF_HARDWARE_VERSION,
+    CONF_MANUFACTURER,
+    CONF_MODEL,
+    CONF_MODEL_ID,
     CONF_PROXY_ID,
+    CONF_SERIAL_NUMBER,
+    CONF_SOFTWARE_VERSION,
     DOMAIN,
 )
+from custom_components.logical_devices.manager import LogicalDeviceDetails
 from custom_components.logical_devices.models import LogicalDevice, ProxyDefinition
 
 if TYPE_CHECKING:
@@ -72,6 +80,15 @@ class FakeManager:
         self.logical_device_creations = 0
         self.deleted: list[str] = []
         self.rebound: list[dict[str, Any]] = []
+        self.details = LogicalDeviceDetails(
+            manufacturer="Acme",
+            model="Controller",
+            model_id="CTRL-1",
+            hardware_version="2",
+            software_version="3.1",
+            serial_number="ABC123",
+        )
+        self.updated_details: list[LogicalDeviceDetails] = []
 
     def get(self, logical_device_id: str) -> LogicalDevice:
         """Return the configured logical device."""
@@ -87,6 +104,18 @@ class FakeManager:
     def get_area_name(self, logical_device_id: str) -> str | None:
         """Return the configured area-registry display name."""
         return self.device_area_names[logical_device_id]
+
+    def get_details(self, logical_device_id: str) -> LogicalDeviceDetails:
+        """Return registry-owned descriptive metadata."""
+        self.get(logical_device_id)
+        return self.details
+
+    def update_details(
+        self, logical_device_id: str, details: LogicalDeviceDetails
+    ) -> None:
+        """Record a registry metadata update."""
+        self.get(logical_device_id)
+        self.updated_details.append(details)
 
     async def async_create(self) -> None:
         """Record generic logical-device creation."""
@@ -366,6 +395,7 @@ async def test_device_action_menu_is_scoped_to_selected_device(
 
     assert result["step_id"] == "device"
     assert action_selector.config["options"] == [
+        {"value": "edit_device_details", "label": "Edit device details"},
         {"value": "create_proxy", "label": "Create new Proxied Entity"},
         {"value": "modify_proxy", "label": "Modify existing Entity"},
     ]
@@ -387,7 +417,54 @@ async def test_device_without_proxies_offers_only_proxy_creation(
     )
 
     assert action_selector.config["options"] == [
-        {"value": "create_proxy", "label": "Create new Proxied Entity"}
+        {"value": "edit_device_details", "label": "Edit device details"},
+        {"value": "create_proxy", "label": "Create new Proxied Entity"},
+    ]
+
+
+async def test_edit_device_details_prefills_and_updates_registry_metadata(
+    tmp_path: Path,
+) -> None:
+    """The device details form uses and updates registry-owned metadata."""
+    _, flow, manager, _ = _flow(tmp_path)
+    await _select_device(flow)
+
+    form = cast(
+        "dict[str, Any]",
+        await flow.async_step_device({CONF_ACTION: ACTION_EDIT_DEVICE_DETAILS}),
+    )
+
+    assert form["step_id"] == "edit_device_details"
+    assert form["data_schema"]({}) == {
+        CONF_MANUFACTURER: "Acme",
+        CONF_MODEL: "Controller",
+        CONF_MODEL_ID: "CTRL-1",
+        CONF_HARDWARE_VERSION: "2",
+        CONF_SOFTWARE_VERSION: "3.1",
+        CONF_SERIAL_NUMBER: "ABC123",
+    }
+
+    result = await flow.async_step_edit_device_details(
+        {
+            CONF_MANUFACTURER: "  ",
+            CONF_MODEL: " Custom model ",
+            CONF_MODEL_ID: " ",
+            CONF_HARDWARE_VERSION: " rev B ",
+            CONF_SOFTWARE_VERSION: "",
+            CONF_SERIAL_NUMBER: " 1234 ",
+        }
+    )
+
+    assert cast("dict[str, Any]", result)["type"] == "create_entry"
+    assert manager.updated_details == [
+        LogicalDeviceDetails(
+            manufacturer="Logical Devices",
+            model="Custom model",
+            model_id=None,
+            hardware_version="rev B",
+            software_version=None,
+            serial_number="1234",
+        )
     ]
 
 

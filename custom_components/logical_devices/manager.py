@@ -1,6 +1,6 @@
 """Logical device lifecycle manager."""
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import Any
 from uuid import uuid4
 
@@ -15,6 +15,18 @@ from .models import IntegrationData, LogicalDevice, ProxyDefinition, ProxyPlatfo
 from .proxy_name import resolve_proxy_name
 
 STORAGE_VERSION = 1
+
+
+@dataclass(frozen=True, slots=True)
+class LogicalDeviceDetails:
+    """Descriptive metadata stored in Home Assistant's device registry."""
+
+    manufacturer: str
+    model: str
+    model_id: str | None = None
+    hardware_version: str | None = None
+    software_version: str | None = None
+    serial_number: str | None = None
 
 
 class LogicalDeviceManager:
@@ -128,6 +140,43 @@ class LogicalDeviceManager:
             return None
         area = ar.async_get(self._hass).async_get_area(entry.area_id)
         return area.name if area is not None else None
+
+    def get_details(self, logical_device_id: str) -> LogicalDeviceDetails:
+        """Return descriptive metadata from Home Assistant's device registry."""
+        self.get(logical_device_id)
+        entry = dr.async_get(self._hass).async_get_device_by_identifier(
+            (DOMAIN, logical_device_id),
+            self._config_entry_id,
+        )
+        if entry is None:
+            return LogicalDeviceDetails(manufacturer=MANUFACTURER, model=MODEL)
+        return LogicalDeviceDetails(
+            manufacturer=entry.manufacturer or MANUFACTURER,
+            model=entry.model or MODEL,
+            model_id=entry.model_id,
+            hardware_version=entry.hw_version,
+            software_version=entry.sw_version,
+            serial_number=entry.serial_number,
+        )
+
+    def update_details(
+        self,
+        logical_device_id: str,
+        details: LogicalDeviceDetails,
+    ) -> None:
+        """Update descriptive metadata in Home Assistant's device registry."""
+        logical_device = self.get(logical_device_id)
+        registry = dr.async_get(self._hass)
+        entry = self._register_device(logical_device)
+        registry.async_update_device(
+            entry.id,
+            manufacturer=details.manufacturer or MANUFACTURER,
+            model=details.model or MODEL,
+            model_id=details.model_id,
+            hw_version=details.hardware_version,
+            sw_version=details.software_version,
+            serial_number=details.serial_number,
+        )
 
     async def async_create_proxy(
         self,

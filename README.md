@@ -190,20 +190,22 @@ keeps it out of Home Assistant's automatically generated UI while it continues t
 update and remains searchable in entity selectors. Deleting the Proxy Entity or
 Logical Device does not delete or modify the helper.
 
-## Planned MVP
+## MVP Scope
 
-The MVP will provide:
+The MVP provides:
 
 - UI-based logical-device creation and deletion, with native Home Assistant device
   editing for names and areas
+- UI-based logical-device detail editing for manufacturer, model, model ID, hardware
+  version, software version, and serial number
 - UI-based proxy creation, source rebinding, and deletion, with native Home Assistant
   entity editing for names
 - Proxy initial names derived from the backing device and entity names without
   duplicating those names in integration storage
 - Radio-based initial Configure form that separates Logical Device creation from
   modification, followed by area-qualified Logical Device selection and
-  device-scoped proxy creation or modification, Proxy Entity selection, and
-  modification actions
+  device-scoped detail editing or proxy creation and modification, Proxy Entity
+  selection, and modification actions
 - Stable logical-device and proxy identities across restarts and renames
 - Runtime changes without requiring a Home Assistant restart
 - Event-driven state synchronization
@@ -219,7 +221,7 @@ Initial proxy platforms:
 
 Potential later platforms include select, button, light, fan, cover, and climate.
 
-The MVP will not include computed entities, expression engines, automatic device
+The MVP does not include computed entities, expression engines, automatic device
 imports, multi-source fallbacks, or a separate database.
 
 ## Current Status
@@ -229,16 +231,20 @@ Implemented:
 - Custom-integration and singleton config-entry scaffolding
 - Local transparent integration branding at standard and high-DPI resolutions
 - Versioned Home Assistant storage models
-- Stable logical-device identities, with names and areas owned by Home Assistant's
-  device registry
+- Stable logical-device identities, with names, areas, and descriptive metadata owned
+  by Home Assistant's device registry
 - Logical-device entries in Home Assistant's device registry
 - Logical-device creation through Configure and deletion through Home Assistant's
-  native device menu, with the device registry authoritative for names and areas
+  native device menu, with the device registry authoritative for names, areas, and
+  descriptive metadata
+- Native Logical Device detail editing for manufacturer, model, model ID, hardware
+  version, software version, and serial number, with those values remaining owned by
+  Home Assistant's device registry
 - Stable persistent proxy identities and backing references, with names owned by Home
   Assistant's entity registry
 - Manager-level proxy create, lookup, rebind, and delete operations
-- Cascading proxy-definition, live-entity, and entity-registry cleanup with
-  logical-device deletion
+- Cascading proxy-definition, live-entity, entity-registry, and device-registry
+  cleanup with logical-device deletion
 - Registry-aware backing entity resolution, rename tracking, state subscriptions,
   rebinding, and idempotent cleanup
 - Live sensor proxies with stable identities, logical-device association, mirrored
@@ -254,25 +260,26 @@ Implemented:
 - Native proxy-creation form with supported-domain filtering, backing-registry
   identity capture, self-proxy rejection, and immediate runtime reload
 - Native identity-preserving proxy source-rebinding flow with platform filtering,
-  registry identity capture, source validation, and immediate runtime reconciliation
-- Native proxy-deletion form with persistent, entity-registry, and live-runtime
-  cleanup that preserves backing entities and parent logical devices
+  registry identity capture, source validation, and immediate runtime reload
+- Native proxy-deletion form with persistent and entity-registry cleanup followed by
+  an immediate runtime reload, preserving backing entities and parent logical devices
 - Radio-based initial Configure form that separates Logical Device creation from
   modification, followed by area-qualified Logical Device selection and
-  device-scoped proxy creation or modification, Proxy Entity selection, and
-  modification actions
+  device-scoped detail editing or proxy creation and modification, Proxy Entity
+  selection, and modification actions
 - Config-entry setup, failure cleanup, platform forwarding, unload, stored-device
   reconciliation, and reload identity tests
-- Official Home Assistant pytest harness with full persisted sensor and binary-sensor
-  setup, state-update, enum-option, unavailable/missing-source, unload, reload,
-  registry, identity, and listener-resumption lifecycle coverage
+- Official Home Assistant pytest harness with full persisted sensor, binary-sensor,
+  and number setup, state-update, enum-option, unavailable/missing-source, unload,
+  reload, registry, identity, and listener-resumption lifecycle coverage
 - Privacy-preserving config-entry diagnostics for proxy and registry health
 - Reproducible Nix and Python development environment
 - Ruff, strict mypy, pytest, `nixd`, `nixfmt`, and shared VS Code tasks
 
 Deferred or not yet implemented:
 
-- Full-runtime lifecycle coverage for switch proxies and management-flow scenarios
+- Full-runtime lifecycle coverage for switch proxies and end-to-end management-flow
+  scenarios
 - Release packaging and marketplace distribution (deferred during dogfooding)
 
 See the [issue tracker](https://forgejo.goldenranch.app/sarah/hass-logical_devices/issues)
@@ -296,11 +303,13 @@ For development testing, clone the repository and link or copy
 Restart Home Assistant after initially installing the custom integration, then add
 **Logical Devices** from **Settings → Devices & services → Add integration**.
 
-The Configure dialog creates Logical Devices and manages proxy creation, source
-rebinding, and deletion for a selected Logical Device. Use native Home Assistant
-device settings to edit names and areas or delete a Logical Device, and native entity
-settings to rename Proxy Entities. The integration exposes live sensor, binary-sensor,
-number, and switch proxies. Supported release packaging remains deferred.
+The Configure dialog creates Logical Devices and manages device details, proxy
+creation, source rebinding, and proxy deletion for a selected Logical Device. Device
+details include manufacturer, model, model ID, hardware version, software version,
+and serial number. Use native Home Assistant device settings to edit names and areas
+or delete a Logical Device, and native entity settings to rename Proxy Entities. The
+integration exposes live sensor, binary-sensor, number, and switch proxies. Supported
+release packaging remains deferred.
 
 ## Development
 
