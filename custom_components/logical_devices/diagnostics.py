@@ -55,6 +55,7 @@ async def async_get_config_entry_diagnostics(
         "proxy_count": len(manager.proxies),
         "proxy_platform_counts": {
             "binary_sensor": platform_counts["binary_sensor"],
+            "climate": platform_counts["climate"],
             "number": platform_counts["number"],
             "sensor": platform_counts["sensor"],
             "switch": platform_counts["switch"],

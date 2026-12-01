@@ -106,6 +106,7 @@ async def test_healthy_diagnostics_are_structural_and_redacted(tmp_path: Path) -
     assert diagnostics["proxy_count"] == 1
     assert diagnostics["proxy_platform_counts"] == {
         "binary_sensor": 0,
+        "climate": 0,
         "number": 0,
         "sensor": 1,
         "switch": 0,

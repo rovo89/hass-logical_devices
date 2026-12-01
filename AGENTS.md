@@ -81,7 +81,8 @@ Initial proxy platforms:
 - `number`
 - `switch`
 
-Later platforms may include select, button, light, fan, cover, and climate.
+Climate is implemented as a later platform with HVAC mode and temperature controls.
+Other candidates include select, button, light, fan, and cover.
 Keep shared management and source-resolution logic platform-independent.
 
 Out of scope for the MVP:
@@ -164,6 +165,8 @@ Implemented:
   forwarding, and cleanup
 - Live switch proxies with stable identity, logical-device association, state and
   availability mirroring, registry-aware command forwarding, and cleanup
+- Live climate proxies with HVAC mode, action, temperature and setpoint mirroring,
+  registry-aware mode and setpoint forwarding, and runtime unit and rebind tests
 - Native proxy-creation options flow with supported-domain filtering, registry
   identity capture, self-proxy rejection, and immediate runtime reload
 - Native identity-preserving proxy source-rebinding flow with platform filtering,
@@ -199,6 +202,7 @@ custom_components/logical_devices/
   __init__.py       Config-entry setup and unload
   backing_entity.py Registry-aware backing resolution and event subscriptions
   binary_sensor.py  Live binary-sensor proxy platform
+  climate.py        Live climate proxy platform and command forwarding
   brand/            Local Home Assistant integration icons
   config_flow.py    Initial setup and temporary native management UI
   const.py          Integration constants

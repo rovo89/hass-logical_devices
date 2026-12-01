@@ -318,6 +318,7 @@ def test_implemented_platforms_are_forwarded() -> None:
     """Config entry setup forwards all implemented proxy platforms."""
     assert PLATFORMS == (
         Platform.BINARY_SENSOR,
+        Platform.CLIMATE,
         Platform.NUMBER,
         Platform.SENSOR,
         Platform.SWITCH,

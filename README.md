@@ -219,7 +219,9 @@ Initial proxy platforms:
 - Number, including `set_value` delegation
 - Switch, including `turn_on` and `turn_off` delegation
 
-Potential later platforms include select, button, light, fan, cover, and climate.
+Climate proxies support HVAC mode, temperature setpoints, and low/high ranges when
+the backing entity supports them. Presets, fan modes, swing, and humidity controls
+are deferred. Other candidate platforms include select, button, light, fan, and cover.
 
 The MVP does not include computed entities, expression engines, automatic device
 imports, multi-source fallbacks, or a separate database.
@@ -307,8 +309,8 @@ creation, source rebinding, and proxy deletion for a selected Logical Device. De
 details include manufacturer, model, model ID, hardware version, software version,
 and serial number. Use native Home Assistant device settings to edit names and areas
 or delete a Logical Device, and native entity settings to rename Proxy Entities. The
-integration exposes live sensor, binary-sensor, number, and switch proxies. Supported
-release packaging remains deferred.
+integration exposes live sensor, binary-sensor, number, switch, and climate proxies.
+Release packaging remains deferred.
 
 ## Development
 
@@ -409,7 +411,7 @@ flowchart TB
     storage["Versioned storage"]
     logical_lifecycle["Logical-device lifecycle"]
     proxy_lifecycle["Proxy-definition lifecycle"]
-    platforms["Sensor, binary-sensor, number, and switch platforms"]
+    platforms["Sensor, binary-sensor, number, switch, and climate platforms"]
     resolver["Backing entity resolver"]
     diagnostics["Privacy-preserving config-entry diagnostics"]
 
