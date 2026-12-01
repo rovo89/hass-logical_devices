@@ -270,16 +270,15 @@ Implemented:
 - Config-entry setup, failure cleanup, platform forwarding, unload, stored-device
   reconciliation, and reload identity tests
 - Official Home Assistant pytest harness with full persisted sensor, binary-sensor,
-  and number setup, state-update, enum-option, unavailable/missing-source, unload,
-  reload, registry, identity, and listener-resumption lifecycle coverage
+  number, and switch setup, state-update, enum-option, unavailable/missing-source,
+  unload, reload, registry, identity, and listener-resumption lifecycle coverage
 - Privacy-preserving config-entry diagnostics for proxy and registry health
 - Reproducible Nix and Python development environment
 - Ruff, strict mypy, pytest, `nixd`, `nixfmt`, and shared VS Code tasks
 
 Deferred or not yet implemented:
 
-- Full-runtime lifecycle coverage for switch proxies and end-to-end management-flow
-  scenarios
+- End-to-end management-flow scenarios
 - Release packaging and marketplace distribution (deferred during dogfooding)
 
 See the [issue tracker](https://forgejo.goldenranch.app/sarah/hass-logical_devices/issues)

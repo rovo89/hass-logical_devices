@@ -177,16 +177,15 @@ Implemented:
 - Config-entry setup, failure cleanup, platform forwarding, unload, stored-device
   reconciliation, and reload identity tests
 - Official Home Assistant pytest harness with full persisted sensor, binary-sensor,
-  and number setup, state-update, enum-option, unavailable/missing-source, unload,
-  reload, registry, identity, and listener-resumption lifecycle coverage
+  number, and switch setup, state-update, enum-option, unavailable/missing-source,
+  unload, reload, registry, identity, and listener-resumption lifecycle coverage
 - Privacy-preserving config-entry diagnostics for proxy and registry health
 - Python 3.14 Nix development shell and locked Python dependencies
 - Ruff, strict mypy, pytest, VS Code tasks, `nixd`, and `nixfmt`
 
 Not yet implemented:
 
-- Full-runtime lifecycle coverage for switch proxies and end-to-end management-flow
-  scenarios
+- End-to-end management-flow scenarios
 - Release packaging, GitHub mirroring, and HACS distribution (deferred)
 
 There is no fixed feature milestone during dogfooding. Prioritize concrete findings
@@ -215,7 +214,7 @@ custom_components/logical_devices/
   translations/     Localized UI strings
 tests/
   conftest.py        Official Home Assistant pytest harness configuration
-  test_runtime.py    Full-runtime sensor, binary-sensor, and number lifecycle coverage
+  test_runtime.py    Full-runtime lifecycle coverage for all four MVP platforms
   test_*.py          Focused unit and lifecycle tests
 flake.nix            Canonical development shell and Nix checks
 flake.lock           Locked Nix inputs
