@@ -40,6 +40,7 @@ SUPPORTED_PROXY_DOMAINS: tuple[ProxyPlatform, ...] = (
     "binary_sensor",
     "climate",
     "number",
+    "select",
     "sensor",
     "switch",
 )
@@ -512,14 +513,7 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
     def _proxy_platform(entity_id: str) -> ProxyPlatform | None:
         """Return the supported proxy platform for an entity ID."""
         domain = entity_id.partition(".")[0]
-        if domain == "binary_sensor":
-            return "binary_sensor"
-        if domain == "climate":
-            return "climate"
-        if domain == "number":
-            return "number"
-        if domain == "sensor":
-            return "sensor"
-        if domain == "switch":
-            return "switch"
+        for platform in SUPPORTED_PROXY_DOMAINS:
+            if domain == platform:
+                return platform
         return None

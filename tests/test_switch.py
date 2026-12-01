@@ -252,6 +252,7 @@ def test_all_initial_proxy_platforms_are_forwarded() -> None:
         Platform.BINARY_SENSOR,
         Platform.CLIMATE,
         Platform.NUMBER,
+        Platform.SELECT,
         Platform.SENSOR,
         Platform.SWITCH,
     )

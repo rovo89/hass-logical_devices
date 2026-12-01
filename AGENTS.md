@@ -82,7 +82,8 @@ Initial proxy platforms:
 - `switch`
 
 Climate is implemented as a later platform with HVAC mode and temperature controls.
-Other candidates include select, button, light, fan, and cover.
+Select is implemented and mirrors available choices and delegates selection changes.
+Other candidates include button, light, fan, and cover.
 Keep shared management and source-resolution logic platform-independent.
 
 Out of scope for the MVP:
@@ -211,6 +212,7 @@ custom_components/logical_devices/
   models.py         Strict persistent models and validation
   number.py         Live number proxy platform and command forwarding
   proxy_name.py     Home Assistant-native initial proxy naming
+  select.py         Live select proxy platform and command forwarding
   sensor.py         Live sensor proxy platform
   switch.py         Live switch proxy platform and command forwarding
   manifest.json     Home Assistant integration manifest

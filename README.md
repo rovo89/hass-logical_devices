@@ -221,7 +221,8 @@ Initial proxy platforms:
 
 Climate proxies support HVAC mode, temperature setpoints, and low/high ranges when
 the backing entity supports them. Presets, fan modes, swing, and humidity controls
-are deferred. Other candidate platforms include select, button, light, fan, and cover.
+are deferred. Select proxies mirror the current option and available choices and
+forward selection changes. Other candidates include button, light, fan, and cover.
 
 The MVP does not include computed entities, expression engines, automatic device
 imports, multi-source fallbacks, or a separate database.
@@ -309,7 +310,8 @@ creation, source rebinding, and proxy deletion for a selected Logical Device. De
 details include manufacturer, model, model ID, hardware version, software version,
 and serial number. Use native Home Assistant device settings to edit names and areas
 or delete a Logical Device, and native entity settings to rename Proxy Entities. The
-integration exposes live sensor, binary-sensor, number, switch, and climate proxies.
+integration exposes live sensor, binary-sensor, number, switch, climate, and select
+proxies.
 Release packaging remains deferred.
 
 ## Development
@@ -411,7 +413,7 @@ flowchart TB
     storage["Versioned storage"]
     logical_lifecycle["Logical-device lifecycle"]
     proxy_lifecycle["Proxy-definition lifecycle"]
-    platforms["Sensor, binary-sensor, number, switch, and climate platforms"]
+    platforms["Sensor, binary-sensor, number, switch, climate, and select platforms"]
     resolver["Backing entity resolver"]
     diagnostics["Privacy-preserving config-entry diagnostics"]
 
