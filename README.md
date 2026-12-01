@@ -11,7 +11,7 @@ existing Home Assistant entities.
 Repository: <https://forgejo.goldenranch.app/sarah/hass-logical_devices>
 
 > [!WARNING]
-> Logical Devices is in early development. Six proxy platforms and native management
+> Logical Devices is in early development. Seven proxy platforms and native management
 > flows are available for dogfooding. Public distribution is deferred. Do not install
 > this repository on a production Home Assistant instance unless you are prepared to
 > test incomplete software and recover from breaking changes.
@@ -221,7 +221,8 @@ Initial proxy platforms:
 Climate proxies support HVAC mode, temperature setpoints, and low/high ranges when
 the backing entity supports them. Presets, fan modes, swing, and humidity controls
 are deferred. Select proxies mirror the current option and available choices and
-forward selection changes. Other candidates include button, light, fan, and cover.
+forward selection changes. Button proxies forward presses and mirror availability.
+Other candidates include light, fan, and cover.
 
 The MVP does not include computed entities, expression engines, automatic device
 imports, multi-source fallbacks, or a separate database.
@@ -263,6 +264,7 @@ Implemented:
   single or ranged setpoints
 - Live select proxies that mirror available choices and the current option and
   forward selection changes
+- Live button proxies with availability tracking and press forwarding
 - Native proxy-creation form with supported-domain filtering, backing-registry
   identity capture, self-proxy rejection, and a scheduled config-entry reload
 - Native identity-preserving proxy source-rebinding flow with platform filtering,
@@ -279,7 +281,8 @@ Implemented:
   the four initial platforms, plus sensor enum options and binary-sensor and switch
   availability and listener resumption
 - Home Assistant runtime tests for climate command forwarding, temperature conversion,
-  and rebind, and for select choice updates, command forwarding, and rebind
+  and rebind, for select choice updates, command forwarding, and rebind, and for
+  button press forwarding across backing entity rename and rebind
 - Privacy-preserving config-entry diagnostics for proxy and registry health
 - Reproducible Nix and Python development environment
 - Ruff, strict mypy, pytest, `nixd`, `nixfmt`, and shared VS Code tasks
@@ -315,8 +318,8 @@ creation, source rebinding, and proxy deletion for a selected Logical Device. De
 details include manufacturer, model, model ID, hardware version, software version,
 and serial number. Use native Home Assistant device settings to edit names and areas
 or delete a Logical Device, and native entity settings to rename Proxy Entities. The
-integration exposes live sensor, binary-sensor, number, switch, climate, and select
-proxies.
+integration exposes live sensor, binary-sensor, number, switch, climate, select, and
+button proxies.
 
 ## Development
 
@@ -418,7 +421,7 @@ flowchart TB
     storage["Versioned storage"]
     logical_lifecycle["Logical-device lifecycle"]
     proxy_lifecycle["Proxy-definition lifecycle"]
-    platforms["Sensor, binary-sensor, number, switch, climate, and select platforms"]
+    platforms["Proxy entity platforms"]
     resolver["Backing entity resolver"]
     diagnostics["Privacy-preserving config-entry diagnostics"]
 

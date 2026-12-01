@@ -38,6 +38,7 @@ if TYPE_CHECKING:
 
 SUPPORTED_PROXY_DOMAINS: tuple[ProxyPlatform, ...] = (
     "binary_sensor",
+    "button",
     "climate",
     "number",
     "select",
