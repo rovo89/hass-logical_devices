@@ -66,7 +66,9 @@ physical, software-defined, or virtual.
 - Renaming or moving a logical device must preserve proxy identities.
 - Rebinding a proxy must preserve its unique ID and entity-registry identity.
 - Store the backing entity-registry entry ID when available, plus its last known
-  entity ID. Allow an entity-ID-only fallback for entities without registry entries.
+  entity ID. Use an entity-ID-only binding for entities without registry entries.
+  If a stored registry identity no longer resolves, the proxy becomes unavailable
+  until that identity resolves again or the user rebinds the proxy.
 - Persisted data is parsed at the storage boundary into typed immutable models.
   Reject malformed or inconsistent stored data explicitly.
 - Removing a proxy permanently removes its entity-registry entry. Re-adding the same
@@ -110,6 +112,10 @@ Out of scope for the MVP:
   class, and availability, and delegate `set_value` to the backing number.
 - Switches mirror on/off state and delegate `turn_on` and `turn_off` to the backing
   switch.
+- Climate proxies mirror HVAC mode, action, current temperature, and supported
+  setpoints, and forward HVAC mode and setpoint changes.
+- Select proxies mirror the current option, available choices, and availability, and
+  delegate `select_option` to the backing entity.
 - Do not blindly copy backing entity attributes.
 - Subscribe and unsubscribe through one idempotent lifecycle path used by removal,
   rebinding, config-entry unload, and logical-device deletion.
@@ -155,7 +161,7 @@ Implemented:
   cleanup when a logical device is deleted
 - Registry-aware backing entity resolution, rename tracking, state subscriptions,
   rebinding, and idempotent cleanup
-- Config-entry forwarding and unloading for all four initial proxy platforms
+- Config-entry forwarding and unloading for all six supported proxy platforms
 - Live sensor proxies with stable identity, logical-device association, state and
   unit, device-class, enum-option, state-class, and display-precision mirroring,
   availability, and subscription cleanup
@@ -167,11 +173,13 @@ Implemented:
 - Live switch proxies with stable identity, logical-device association, state and
   availability mirroring, registry-aware command forwarding, and cleanup
 - Live climate proxies with HVAC mode, action, temperature and setpoint mirroring,
-  registry-aware mode and setpoint forwarding, and runtime unit and rebind tests
+  registry-aware mode and setpoint forwarding
+- Live select proxies with current-option and available-choice mirroring and
+  registry-aware selection forwarding
 - Native proxy-creation options flow with supported-domain filtering, registry
-  identity capture, self-proxy rejection, and immediate runtime reload
+  identity capture, self-proxy rejection, and a scheduled config-entry reload
 - Native identity-preserving proxy source-rebinding flow with platform filtering,
-  registry identity capture, source validation, and immediate runtime reload
+  registry identity capture, source validation, and a scheduled config-entry reload
 - Native proxy-deletion options flow with persistent, entity-registry, and runtime
   cleanup that preserves backing entities and parent logical devices
 - Radio-based initial Configure form that separates Logical Device creation from
@@ -180,16 +188,18 @@ Implemented:
   selection, and modification actions
 - Config-entry setup, failure cleanup, platform forwarding, unload, stored-device
   reconciliation, and reload identity tests
-- Official Home Assistant pytest harness with full persisted sensor, binary-sensor,
-  number, and switch setup, state-update, enum-option, unavailable/missing-source,
-  unload, reload, registry, identity, and listener-resumption lifecycle coverage
+- Home Assistant runtime tests for persisted setup, state updates, and reloads across
+  the four initial platforms, plus sensor enum options and binary-sensor and switch
+  availability and listener resumption
+- Home Assistant runtime tests for climate command forwarding, temperature conversion,
+  and rebind, and for select choice updates, command forwarding, and rebind
 - Privacy-preserving config-entry diagnostics for proxy and registry health
 - Python 3.14 Nix development shell and locked Python dependencies
 - Ruff, strict mypy, pytest, VS Code tasks, `nixd`, and `nixfmt`
 
 Not yet implemented:
 
-- End-to-end management-flow scenarios
+- End-to-end tests that drive the native management flow against the live runtime
 - Release packaging, GitHub mirroring, and HACS distribution (deferred)
 
 There is no fixed feature milestone during dogfooding. Prioritize concrete findings
@@ -220,7 +230,9 @@ custom_components/logical_devices/
   translations/     Localized UI strings
 tests/
   conftest.py        Official Home Assistant pytest harness configuration
-  test_runtime.py    Full-runtime lifecycle coverage for all four MVP platforms
+  test_runtime.py    Home Assistant runtime tests for the four initial platforms
+  test_climate.py    Runtime climate command, conversion, and rebind tests
+  test_select.py     Runtime select choice, command, and rebind tests
   test_*.py          Focused unit and lifecycle tests
 flake.nix            Canonical development shell and Nix checks
 flake.lock           Locked Nix inputs
@@ -256,15 +268,17 @@ nix flake check path:.
 ```
 
 Use `uv run ruff format .` to format Python. Use `nixfmt flake.nix` to format the
-flake. The default VS Code build task runs non-mutating project checks.
+flake. The flake check runs Ruff formatting and lint checks. The default VS Code
+build task also runs strict mypy and pytest.
 
 For dogfooding, `nix run path:.#deploy-barbie` synchronizes only
 `custom_components/logical_devices/` to Barbie. The target defaults to
 `barbie:/var/lib/home-assistant/custom_components/logical_devices/` and can be
 overridden with `LOGICAL_DEVICES_DEPLOY_TARGET`, but must still end in the
 integration-specific directory. The command uses scoped `rsync --delete-delay`; use
-`-- --dry-run` when previewing changes. Barbie's configuration root is protected, so
-the remote rsync process runs through `sudo`.
+`-- --dry-run` when previewing changes. Restart Home Assistant after deploying
+Python code changes. Barbie's configuration root is protected, so the remote rsync
+process runs through `sudo`.
 
 The project currently targets Home Assistant 2026.11.2 and Python 3.14. Before
 changing Home Assistant versions or using uncertain APIs, verify them against the

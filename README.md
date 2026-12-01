@@ -11,9 +11,8 @@ existing Home Assistant entities.
 Repository: <https://forgejo.goldenranch.app/sarah/hass-logical_devices>
 
 > [!WARNING]
-> Logical Devices is in early development. The storage model and logical-device
-> management foundation, all four initial proxy platforms, and proxy CRUD exist,
-> but public distribution is intentionally deferred during dogfooding. Do not install
+> Logical Devices is in early development. Six proxy platforms and native management
+> flows are available for dogfooding. Public distribution is deferred. Do not install
 > this repository on a production Home Assistant instance unless you are prepared to
 > test incomplete software and recover from breaking changes.
 
@@ -260,28 +259,34 @@ Implemented:
   and unload cleanup
 - Live switch proxies with stable identities, logical-device association, mirrored
   state and availability, command forwarding, and unload cleanup
+- Live climate proxies for HVAC mode, HVAC action, current temperature, and supported
+  single or ranged setpoints
+- Live select proxies that mirror available choices and the current option and
+  forward selection changes
 - Native proxy-creation form with supported-domain filtering, backing-registry
-  identity capture, self-proxy rejection, and immediate runtime reload
+  identity capture, self-proxy rejection, and a scheduled config-entry reload
 - Native identity-preserving proxy source-rebinding flow with platform filtering,
-  registry identity capture, source validation, and immediate runtime reload
+  registry identity capture, source validation, and a scheduled config-entry reload
 - Native proxy-deletion form with persistent and entity-registry cleanup followed by
-  an immediate runtime reload, preserving backing entities and parent logical devices
+  a scheduled config-entry reload, preserving backing entities and parent logical devices
 - Radio-based initial Configure form that separates Logical Device creation from
   modification, followed by area-qualified Logical Device selection and
   device-scoped detail editing or proxy creation and modification, Proxy Entity
   selection, and modification actions
 - Config-entry setup, failure cleanup, platform forwarding, unload, stored-device
   reconciliation, and reload identity tests
-- Official Home Assistant pytest harness with full persisted sensor, binary-sensor,
-  number, and switch setup, state-update, enum-option, unavailable/missing-source,
-  unload, reload, registry, identity, and listener-resumption lifecycle coverage
+- Home Assistant runtime tests for persisted setup, state updates, and reloads across
+  the four initial platforms, plus sensor enum options and binary-sensor and switch
+  availability and listener resumption
+- Home Assistant runtime tests for climate command forwarding, temperature conversion,
+  and rebind, and for select choice updates, command forwarding, and rebind
 - Privacy-preserving config-entry diagnostics for proxy and registry health
 - Reproducible Nix and Python development environment
 - Ruff, strict mypy, pytest, `nixd`, `nixfmt`, and shared VS Code tasks
 
 Deferred or not yet implemented:
 
-- End-to-end management-flow scenarios
+- End-to-end tests that drive the native management flow against the live runtime
 - Release packaging and marketplace distribution (deferred during dogfooding)
 
 See the [issue tracker](https://forgejo.goldenranch.app/sarah/hass-logical_devices/issues)
@@ -312,7 +317,6 @@ and serial number. Use native Home Assistant device settings to edit names and a
 or delete a Logical Device, and native entity settings to rename Proxy Entities. The
 integration exposes live sensor, binary-sensor, number, switch, climate, and select
 proxies.
-Release packaging remains deferred.
 
 ## Development
 
@@ -378,7 +382,7 @@ nix run path:.#deploy-barbie -- --dry-run
 
 Because `/var/lib/home-assistant` is root-owned, the command runs the remote rsync
 process through `sudo`; the SSH account used for `barbie` must be allowed to do so.
-After deploying, reload or restart the integration in Home Assistant as appropriate.
+Restart Home Assistant after deploying Python code changes so it imports the new code.
 VS Code users can run the equivalent **Deploy: Barbie** task.
 
 ### Run the Checks
@@ -399,7 +403,8 @@ nixfmt flake.nix
 ```
 
 VS Code users can run **Project: Check**, the default build task, to execute the
-non-mutating Python checks. The workspace also recommends the Python, Pylance, mypy,
+non-mutating Python checks. The flake check runs Ruff formatting and lint checks.
+The workspace also recommends the Python, Pylance, mypy,
 Ruff, direnv, Nix IDE, and TOML extensions.
 
 ## Architecture
