@@ -40,6 +40,7 @@ SUPPORTED_PROXY_DOMAINS: tuple[ProxyPlatform, ...] = (
     "binary_sensor",
     "button",
     "climate",
+    "fan",
     "number",
     "select",
     "sensor",

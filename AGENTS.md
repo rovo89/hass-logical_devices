@@ -83,11 +83,9 @@ Initial proxy platforms:
 - `number`
 - `switch`
 
-Climate is implemented as a later platform with HVAC mode and temperature controls.
-Select is implemented and mirrors available choices and delegates selection changes.
-Button proxies forward presses and mirror availability.
-Other candidates include light, fan, and cover.
-Keep shared management and source-resolution logic platform-independent.
+Platforms added after the initial MVP are `climate`, `select`, `button`, and `fan`.
+`light` and `cover` are candidates for future support. Keep shared management and
+source-resolution logic platform-independent.
 
 Out of scope for the MVP:
 
@@ -115,15 +113,21 @@ Out of scope for the MVP:
   switch.
 - Climate proxies mirror HVAC mode, action, current temperature, and supported
   setpoints, and forward HVAC mode and setpoint changes.
+  Climate preset, fan mode, swing, and humidity controls are deferred.
 - Select proxies mirror the current option, available choices, and availability, and
   delegate `select_option` to the backing entity.
 - Button proxies mirror availability and delegate `press` to the backing entity.
+  Home Assistant manages the proxy's own last-press timestamp.
+- Fan proxies mirror on/off state, availability, and supported speed and preset
+  controls. They forward on/off, percentage, and preset commands. Direction and
+  oscillation controls are deferred.
 - Do not blindly copy backing entity attributes.
 - Subscribe and unsubscribe through one idempotent lifecycle path used by removal,
   rebinding, config-entry unload, and logical-device deletion.
-- Rebinding must remove the old subscription, persist the new source, subscribe to
-  it, refresh state and metadata, and preserve identity without a Home Assistant
-  restart.
+- The Configure rebind flow persists the new backing reference and schedules a
+  reload of the singleton config entry. Unload removes old subscriptions and setup
+  subscribes to the new backing entity and refreshes its state and capabilities
+  while preserving proxy identity.
 - Listen for entity-registry updates so ordinary backing entity renames continue to
   resolve through registry identity.
 
@@ -163,7 +167,7 @@ Implemented:
   cleanup when a logical device is deleted
 - Registry-aware backing entity resolution, rename tracking, state subscriptions,
   rebinding, and idempotent cleanup
-- Config-entry forwarding and unloading for all seven supported proxy platforms
+- Config-entry forwarding and unloading for all eight supported proxy platforms
 - Live sensor proxies with stable identity, logical-device association, state and
   unit, device-class, enum-option, state-class, and display-precision mirroring,
   availability, and subscription cleanup
@@ -179,6 +183,7 @@ Implemented:
 - Live select proxies with current-option and available-choice mirroring and
   registry-aware selection forwarding
 - Live button proxies with availability tracking and registry-aware press forwarding
+- Live fan proxies with on/off, speed, and preset mirroring and command forwarding
 - Native proxy-creation options flow with supported-domain filtering, registry
   identity capture, self-proxy rejection, and a scheduled config-entry reload
 - Native identity-preserving proxy source-rebinding flow with platform filtering,
@@ -196,7 +201,8 @@ Implemented:
   availability and listener resumption
 - Home Assistant runtime tests for climate command forwarding, temperature conversion,
   and rebind, for select choice updates, command forwarding, and rebind, and for
-  button press forwarding across backing entity rename and rebind
+  button press forwarding across backing entity rename and rebind, and for fan
+  command forwarding and capability changes on rebind
 - Privacy-preserving config-entry diagnostics for proxy and registry health
 - Python 3.14 Nix development shell and locked Python dependencies
 - Ruff, strict mypy, pytest, VS Code tasks, `nixd`, and `nixfmt`
@@ -223,6 +229,7 @@ custom_components/logical_devices/
   config_flow.py    Initial setup and temporary native management UI
   const.py          Integration constants
   diagnostics.py    Redacted config-entry structural diagnostics
+  fan.py            Live fan proxy platform and command forwarding
   manager.py        Logical-device, device-metadata, and proxy-definition lifecycle
   models.py         Strict persistent models and validation
   number.py         Live number proxy platform and command forwarding
@@ -238,6 +245,7 @@ tests/
   test_runtime.py    Home Assistant runtime tests for the four initial platforms
   test_button.py     Runtime button press, rename, and rebind tests
   test_climate.py    Runtime climate command, conversion, and rebind tests
+  test_fan.py        Runtime fan command and capability rebind tests
   test_select.py     Runtime select choice, command, and rebind tests
   test_*.py          Focused unit and lifecycle tests
 flake.nix            Canonical development shell and Nix checks

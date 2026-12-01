@@ -108,6 +108,7 @@ async def test_healthy_diagnostics_are_structural_and_redacted(tmp_path: Path) -
         "binary_sensor": 0,
         "button": 0,
         "climate": 0,
+        "fan": 0,
         "number": 0,
         "select": 0,
         "sensor": 1,

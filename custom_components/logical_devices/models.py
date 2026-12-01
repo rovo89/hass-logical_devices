@@ -4,10 +4,19 @@ from dataclasses import dataclass
 from typing import Any, Literal, Self
 
 type ProxyPlatform = Literal[
-    "binary_sensor", "button", "climate", "number", "select", "sensor", "switch"
+    "binary_sensor", "button", "climate", "fan", "number", "select", "sensor", "switch"
 ]
 SUPPORTED_PROXY_PLATFORMS: frozenset[str] = frozenset(
-    {"binary_sensor", "button", "climate", "number", "select", "sensor", "switch"}
+    {
+        "binary_sensor",
+        "button",
+        "climate",
+        "fan",
+        "number",
+        "select",
+        "sensor",
+        "switch",
+    }
 )
 
 
