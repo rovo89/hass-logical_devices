@@ -497,3 +497,9 @@ instance.
 ## License
 
 Logical Devices is licensed under the [Apache License 2.0](LICENSE).
+
+## AI Disclaimer
+
+Most of the code in this repository was written by ChatGPT Codex and Claude.
+A senior software engineer with more than 15 years of professional experience
+oversaw development.
