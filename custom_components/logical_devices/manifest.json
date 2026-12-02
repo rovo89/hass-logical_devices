@@ -1,6 +1,7 @@
 {
   "domain": "logical_devices",
   "name": "Logical Devices",
+  "categories": ["diy_makers"],
   "codeowners": ["@sdellysse"],
   "config_flow": true,
   "documentation": "https://forgejo.goldenranch.app/sarah/hass-logical_devices",
