@@ -253,6 +253,7 @@ def test_all_initial_proxy_platforms_are_forwarded() -> None:
         Platform.BUTTON,
         Platform.CLIMATE,
         Platform.FAN,
+        Platform.LIGHT,
         Platform.NUMBER,
         Platform.SELECT,
         Platform.SENSOR,

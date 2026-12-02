@@ -495,7 +495,9 @@ async def test_create_proxy_persists_registry_identity_and_reloads(
     assert config_entries.reloads == ["config-entry-id"]
 
 
-@pytest.mark.parametrize("platform", ["number", "climate", "select", "button", "fan"])
+@pytest.mark.parametrize(
+    "platform", ["number", "climate", "select", "button", "fan", "light"]
+)
 async def test_create_control_proxy_is_supported(tmp_path: Path, platform: str) -> None:
     """Supported control sources create matching proxy definitions."""
     _, flow, manager, _ = _flow(tmp_path)
@@ -673,7 +675,7 @@ async def test_delete_proxy_uses_confirmation_form(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("backing_entity_id", "registry_entry"),
     [
-        ("light.unsupported", FakeRegistryEntry("registry-id", "hue")),
+        ("cover.unsupported", FakeRegistryEntry("registry-id", "mqtt")),
         ("sensor.proxy", FakeRegistryEntry("registry-id", DOMAIN)),
         ("sensor.missing", None),
     ],

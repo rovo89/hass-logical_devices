@@ -69,7 +69,7 @@
       }
     },
     "error": {
-      "invalid_backing_entity": "Select an existing sensor, binary sensor, number, switch, climate, select, button, or fan entity that is not another Logical Devices proxy."
+      "invalid_backing_entity": "Select an existing sensor, binary sensor, number, switch, climate, select, button, fan, or light entity that is not another Logical Devices proxy."
     }
   }
 }

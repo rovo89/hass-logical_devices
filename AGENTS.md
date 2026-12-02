@@ -83,8 +83,8 @@ Initial proxy platforms:
 - `number`
 - `switch`
 
-Platforms added after the initial MVP are `climate`, `select`, `button`, and `fan`.
-`light` and `cover` are candidates for future support. Keep shared management and
+Platforms added after the initial MVP are `climate`, `select`, `button`, `fan`, and
+`light`. `cover` is a candidate for future support. Keep shared management and
 source-resolution logic platform-independent.
 
 Out of scope for the MVP:
@@ -121,6 +121,8 @@ Out of scope for the MVP:
 - Fan proxies mirror on/off state, availability, and supported speed and preset
   controls. They forward on/off, percentage, and preset commands. Direction and
   oscillation controls are deferred.
+- Light proxies mirror availability, on/off state, and supported brightness and
+  color temperature controls. Other color controls, effects, and transitions are deferred.
 - Do not blindly copy backing entity attributes.
 - Subscribe and unsubscribe through one idempotent lifecycle path used by removal,
   rebinding, config-entry unload, and logical-device deletion.
@@ -167,7 +169,7 @@ Implemented:
   cleanup when a logical device is deleted
 - Registry-aware backing entity resolution, rename tracking, state subscriptions,
   rebinding, and idempotent cleanup
-- Config-entry forwarding and unloading for all eight supported proxy platforms
+- Config-entry forwarding and unloading for all nine supported proxy platforms
 - Live sensor proxies with stable identity, logical-device association, state and
   unit, device-class, enum-option, state-class, and display-precision mirroring,
   availability, and subscription cleanup
@@ -184,6 +186,7 @@ Implemented:
   registry-aware selection forwarding
 - Live button proxies with availability tracking and registry-aware press forwarding
 - Live fan proxies with on/off, speed, and preset mirroring and command forwarding
+- Live light proxies with on/off, brightness, and color temperature controls
 - Native proxy-creation options flow with supported-domain filtering, registry
   identity capture, self-proxy rejection, and a scheduled config-entry reload
 - Native identity-preserving proxy source-rebinding flow with platform filtering,
@@ -201,8 +204,8 @@ Implemented:
   availability and listener resumption
 - Home Assistant runtime tests for climate command forwarding, temperature conversion,
   and rebind, for select choice updates, command forwarding, and rebind, and for
-  button press forwarding across backing entity rename and rebind, and for fan
-  command forwarding and capability changes on rebind
+  button press forwarding across backing entity rename and rebind, and for fan and
+  light command forwarding and capability changes on rebind
 - Privacy-preserving config-entry diagnostics for proxy and registry health
 - Python 3.14 Nix development shell and locked Python dependencies
 - Ruff, strict mypy, pytest, VS Code tasks, `nixd`, and `nixfmt`
@@ -230,6 +233,7 @@ custom_components/logical_devices/
   const.py          Integration constants
   diagnostics.py    Redacted config-entry structural diagnostics
   fan.py            Live fan proxy platform and command forwarding
+  light.py          Live light proxy platform and command forwarding
   manager.py        Logical-device, device-metadata, and proxy-definition lifecycle
   models.py         Strict persistent models and validation
   number.py         Live number proxy platform and command forwarding
@@ -246,6 +250,7 @@ tests/
   test_button.py     Runtime button press, rename, and rebind tests
   test_climate.py    Runtime climate command, conversion, and rebind tests
   test_fan.py        Runtime fan command and capability rebind tests
+  test_light.py      Runtime light command and capability rebind tests
   test_select.py     Runtime select choice, command, and rebind tests
   test_*.py          Focused unit and lifecycle tests
 flake.nix            Canonical development shell and Nix checks
