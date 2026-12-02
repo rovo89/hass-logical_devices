@@ -83,7 +83,7 @@ async def test_setup_adds_only_persisted_binary_sensor_proxies(
     assert isinstance(added[0], LogicalDeviceBinarySensor)
     assert added[0].unique_id == "binary-proxy-id"
     assert added[0].device_info is not None
-    assert added[0].device_info["identifiers"] == {
+    assert added[0].device_info.identifiers == {
         ("logical_devices", "logical-device-id")
     }
 

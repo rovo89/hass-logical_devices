@@ -346,7 +346,7 @@ proxy in the same domain.
 
 Python is supplied by the flake. A global Python installation is not required.
 
-The current development target is Home Assistant 2026.11.2 on Python 3.14.2 or later
+The current development target is Home Assistant 2026.12.0 on Python 3.14.2 or later
 within the Python 3.14 series.
 
 ### Set Up the Environment

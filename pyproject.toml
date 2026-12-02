@@ -7,16 +7,18 @@ dependencies = []
 
 [dependency-groups]
 dev = [
-  "homeassistant==2026.11.2",
+  "homeassistant==2026.12.0",
   "mypy>=1.18.2",
   "pytest>=8.4.2",
   "pytest-asyncio>=1.2.0",
   "pytest-cov>=7.0.0",
-  "pytest-homeassistant>=2026.11.2",
+  "pytest-homeassistant>=2026.12.0",
   "ruff>=0.14.5",
 ]
 
 [tool.pytest.ini_options]
+# Home Assistant must install its httpx alias before the respx plugin imports httpx.
+addopts = "-p no:pytest_homeassistant -p pytest_homeassistant.bootstrap"
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]

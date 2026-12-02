@@ -320,7 +320,7 @@ integration-specific directory. The command uses scoped `rsync --delete-delay`; 
 Python code changes. Barbie's configuration root is protected, so the remote rsync
 process runs through `sudo`.
 
-The project currently targets Home Assistant 2026.11.2 and Python 3.14.2 or later
+The project currently targets Home Assistant 2026.12.0 and Python 3.14.2 or later
 within the Python 3.14 series. Before changing Home Assistant versions or using
 uncertain APIs, verify them against the installed Home Assistant source and current
 official developer documentation. Prefer installed source as the exact-version

@@ -116,7 +116,7 @@ async def test_setup_adds_only_persisted_number_proxies(tmp_path: Path) -> None:
     assert isinstance(added[0], LogicalDeviceNumber)
     assert added[0].unique_id == "number-proxy-id"
     assert added[0].device_info is not None
-    assert added[0].device_info["identifiers"] == {
+    assert added[0].device_info.identifiers == {
         ("logical_devices", "logical-device-id")
     }
 
