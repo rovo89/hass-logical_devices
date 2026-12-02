@@ -185,6 +185,7 @@ def test_binary_sensor_and_sensor_are_forwarded_platforms() -> None:
         Platform.BINARY_SENSOR,
         Platform.BUTTON,
         Platform.CLIMATE,
+        Platform.COVER,
         Platform.FAN,
         Platform.LIGHT,
         Platform.NUMBER,

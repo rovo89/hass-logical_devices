@@ -83,9 +83,9 @@ Initial proxy platforms:
 - `number`
 - `switch`
 
-Platforms added after the initial MVP are `climate`, `select`, `button`, `fan`, and
-`light`. `cover` is a candidate for future support. Keep shared management and
-source-resolution logic platform-independent.
+Platforms added after the initial MVP are `climate`, `select`, `button`, `fan`,
+`light`, and `cover`. Keep shared management and source-resolution logic
+platform-independent.
 
 Out of scope for the MVP:
 
@@ -123,6 +123,9 @@ Out of scope for the MVP:
   oscillation controls are deferred.
 - Light proxies mirror availability, on/off state, and supported brightness and
   color temperature controls. Other color controls, effects, and transitions are deferred.
+- Cover proxies mirror movement state, availability, device class, and reported
+  position. They forward supported open, close, stop, and position commands.
+  Tilt and movement speed controls are deferred.
 - Do not blindly copy backing entity attributes.
 - Subscribe and unsubscribe through one idempotent lifecycle path used by removal,
   rebinding, config-entry unload, and logical-device deletion.
@@ -169,7 +172,7 @@ Implemented:
   cleanup when a logical device is deleted
 - Registry-aware backing entity resolution, rename tracking, state subscriptions,
   rebinding, and idempotent cleanup
-- Config-entry forwarding and unloading for all nine supported proxy platforms
+- Config-entry forwarding and unloading for all ten supported proxy platforms
 - Live sensor proxies with stable identity, logical-device association, state and
   unit, device-class, enum-option, state-class, and display-precision mirroring,
   availability, and subscription cleanup
@@ -187,6 +190,7 @@ Implemented:
 - Live button proxies with availability tracking and registry-aware press forwarding
 - Live fan proxies with on/off, speed, and preset mirroring and command forwarding
 - Live light proxies with on/off, brightness, and color temperature controls
+- Live cover proxies with movement state and supported position controls
 - Native proxy-creation options flow with supported-domain filtering, registry
   identity capture, self-proxy rejection, and a scheduled config-entry reload
 - Native identity-preserving proxy source-rebinding flow with platform filtering,
@@ -206,6 +210,8 @@ Implemented:
   and rebind, for select choice updates, command forwarding, and rebind, and for
   button press forwarding across backing entity rename and rebind, and for fan and
   light command forwarding and capability changes on rebind
+- Home Assistant runtime tests for cover movement, position forwarding, and
+  capability changes on rebind
 - Privacy-preserving config-entry diagnostics for proxy and registry health
 - Python 3.14 Nix development shell and locked Python dependencies
 - Ruff, strict mypy, pytest, VS Code tasks, `nixd`, and `nixfmt`
@@ -228,6 +234,7 @@ custom_components/logical_devices/
   binary_sensor.py  Live binary-sensor proxy platform
   button.py         Live button proxy platform and press forwarding
   climate.py        Live climate proxy platform and command forwarding
+  cover.py          Live cover proxy platform and command forwarding
   brand/            Local Home Assistant integration icons
   config_flow.py    Initial setup and temporary native management UI
   const.py          Integration constants
@@ -249,6 +256,7 @@ tests/
   test_runtime.py    Home Assistant runtime tests for the four initial platforms
   test_button.py     Runtime button press, rename, and rebind tests
   test_climate.py    Runtime climate command, conversion, and rebind tests
+  test_cover.py      Runtime cover command and capability rebind tests
   test_fan.py        Runtime fan command and capability rebind tests
   test_light.py      Runtime light command and capability rebind tests
   test_select.py     Runtime select choice, command, and rebind tests

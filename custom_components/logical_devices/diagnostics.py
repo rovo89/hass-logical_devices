@@ -57,6 +57,7 @@ async def async_get_config_entry_diagnostics(
             "binary_sensor": platform_counts["binary_sensor"],
             "button": platform_counts["button"],
             "climate": platform_counts["climate"],
+            "cover": platform_counts["cover"],
             "fan": platform_counts["fan"],
             "light": platform_counts["light"],
             "number": platform_counts["number"],

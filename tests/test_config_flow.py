@@ -496,7 +496,7 @@ async def test_create_proxy_persists_registry_identity_and_reloads(
 
 
 @pytest.mark.parametrize(
-    "platform", ["number", "climate", "select", "button", "fan", "light"]
+    "platform", ["number", "climate", "select", "button", "fan", "light", "cover"]
 )
 async def test_create_control_proxy_is_supported(tmp_path: Path, platform: str) -> None:
     """Supported control sources create matching proxy definitions."""
@@ -675,7 +675,7 @@ async def test_delete_proxy_uses_confirmation_form(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("backing_entity_id", "registry_entry"),
     [
-        ("cover.unsupported", FakeRegistryEntry("registry-id", "mqtt")),
+        ("lock.unsupported", FakeRegistryEntry("registry-id", "mqtt")),
         ("sensor.proxy", FakeRegistryEntry("registry-id", DOMAIN)),
         ("sensor.missing", None),
     ],

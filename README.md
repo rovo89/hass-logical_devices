@@ -11,7 +11,7 @@ existing Home Assistant entities.
 Repository: <https://forgejo.goldenranch.app/sarah/hass-logical_devices>
 
 > [!WARNING]
-> Logical Devices is in early development. Nine proxy platforms and native management
+> Logical Devices is in early development. Ten proxy platforms and native management
 > flows are available for dogfooding. Public distribution is deferred. Do not install
 > this repository on a production Home Assistant instance unless you are prepared to
 > test incomplete software and recover from breaking changes.
@@ -234,8 +234,9 @@ Platforms added after the initial MVP:
   Direction and oscillation controls are deferred.
 - Light mirrors on/off state, availability, brightness, and color temperature where
   supported. Other color controls, effects, and transitions are deferred.
-
-Cover remains a candidate for future support.
+- Cover mirrors movement state, availability, device class, and reported position.
+  It forwards supported open, close, stop, and position commands. Tilt and movement
+  speed controls are deferred.
 
 The MVP does not include computed entities, expression engines, automatic device
 imports, multi-source fallbacks, or a separate database.
@@ -280,6 +281,7 @@ Implemented:
 - Live button proxies with availability tracking and press forwarding
 - Live fan proxies with availability tracking and on/off, speed, and preset controls
 - Live light proxies with on/off, brightness, and color temperature controls
+- Live cover proxies with movement state and supported position controls
 - Native proxy-creation form with supported-domain filtering, backing-registry
   identity capture, self-proxy rejection, and a scheduled config-entry reload
 - Native identity-preserving proxy source-rebinding flow with platform filtering,
@@ -300,6 +302,8 @@ Implemented:
   and rebind, for select choice updates, command forwarding, and rebind, and for
   button press forwarding across backing entity rename and rebind, and for fan and
   light command forwarding and capability changes on rebind
+- Home Assistant runtime tests for cover movement, position forwarding, and
+  capability changes on rebind
 - Privacy-preserving config-entry diagnostics for proxy and registry health
 - Reproducible Nix and Python development environment
 - Ruff, strict mypy, pytest, `nixd`, `nixfmt`, and shared VS Code tasks
@@ -336,7 +340,7 @@ details include manufacturer, model, model ID, hardware version, software versio
 and serial number. Use native Home Assistant device settings to edit names and areas
 or delete a Logical Device, and native entity settings to rename Proxy Entities. The
 integration exposes live sensor, binary-sensor, number, switch, climate, select,
-button, fan, and light proxies.
+button, fan, light, and cover proxies.
 
 ## Development
 
