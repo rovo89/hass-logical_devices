@@ -160,34 +160,17 @@ Proxy-to-proxy mappings are rejected in the MVP to prevent dependency cycles.
 
 ## Derived, Aggregated, and Calculated Entities
 
-Logical Devices intentionally gives each Proxy Entity exactly one Backing Entity. To
-add a value derived from multiple entities, first create an appropriate Home
-Assistant helper and then use that helper entity as the proxy's Backing Entity.
+For a fully synthetic entity, such as an average temperature calculated from several
+sensors, create a Home Assistant helper and assign it directly to the Logical Device.
 
-For example, to add an average-temperature entity named `Bar` to a Logical Device
-named `Foo`:
+1. Create a helper that calculates the desired value from its source entities.
+2. Name it `<Logical Device name> <Entity name>`. For example, name an average
+   temperature helper `Upstairs Average Temperature` for the `Upstairs` Logical
+   Device.
+3. Open the helper entity's settings, set **Device** to the Logical Device, and save.
 
-1. In Home Assistant, create a helper that calculates the desired value from its
-   source entities.
-2. Name the helper `(Backing) Foo Bar`.
-3. In the Logical Devices configuration, modify `Foo`, choose **Create new Proxied
-   Entity**, and select the helper entity as its Backing Entity.
-4. Open the new Proxy Entity's native Home Assistant settings and rename it `Bar`.
-5. Open the helper entity's settings and turn off **Visible**. Do not turn off
-   **Enabled**; a disabled helper cannot supply state to the Proxy Entity.
-
-The recommended helper naming scheme is:
-
-```text
-(Backing) <Logical Device name> <Proxy Entity name>
-```
-
-The `(Backing)` prefix distinguishes the implementation-facing helper from the
-stable Proxy Entity intended for dashboards, automations, and scripts. The helper is
-an ordinary Home Assistant entity and is not owned by the Logical Device. Hiding it
-keeps it out of Home Assistant's automatically generated UI while it continues to
-update and remains searchable in entity selectors. Deleting the Proxy Entity or
-Logical Device does not delete or modify the helper.
+Use the helper entity directly in dashboards, automations, and scripts. Home
+Assistant manages the helper and its device association.
 
 ## MVP Scope
 
@@ -199,8 +182,8 @@ The MVP provides:
   version, software version, and serial number
 - UI-based proxy creation, source rebinding, and deletion, with native Home Assistant
   entity editing for names
-- Proxy initial names derived from the backing device and entity names without
-  duplicating those names in integration storage
+- Proxy initial names derived from the backing entity name, with a backing device
+  name prefix when available. The entity registry owns proxy names.
 - Radio-based initial Configure form that separates Logical Device creation from
   modification, followed by area-qualified Logical Device selection and
   device-scoped detail editing or proxy creation and modification, Proxy Entity
@@ -211,7 +194,9 @@ The MVP provides:
 - Management changes applied without restarting Home Assistant. Proxy creation,
   rebinding, and deletion schedule a reload of the singleton config entry.
 - Event-driven state synchronization
-- Availability handling for missing and unavailable backing entities
+- Availability handling for missing and unavailable backing entities. Number
+  proxies also become unavailable when the backing value is unknown, malformed,
+  or non-finite.
 - Automated lifecycle, registry, synchronization, and reconciliation tests
 
 Initial proxy platforms:
@@ -283,8 +268,8 @@ Implemented:
 - Live light proxies with on/off, brightness, and color temperature controls
 - Live cover proxies with movement state and supported position controls
 - Native proxy-creation form with supported-domain filtering, backing-registry
-  identity capture, self-proxy rejection, and a scheduled config-entry reload
-- Native identity-preserving proxy source-rebinding flow with platform filtering,
+  identity capture, proxy-to-proxy rejection, and a scheduled config-entry reload
+- Native identity-preserving proxy source-rebinding flow limited to the same domain,
   registry identity capture, source validation, and a scheduled config-entry reload
 - Native proxy-deletion confirmation form with persistent and entity-registry
   cleanup and a scheduled config-entry reload. The backing entity and parent
@@ -305,9 +290,13 @@ Implemented:
 - Home Assistant runtime tests for cover movement, position forwarding, and
   capability changes on rebind
 - End-to-end Home Assistant runtime test that uses Configure to create a Logical
-  Device and Proxy Entity, then rebind and delete the proxy while preserving both
-  backing entities
-- Privacy-preserving config-entry diagnostics for proxy and registry health
+  Device and sensor Proxy Entity, then rebind and delete the proxy while preserving
+  both backing entities
+- Config-entry diagnostics with platform counts, registry health, and backing
+  state presence and availability flags. Identifiers are aliased, and backing
+  state values are omitted. These flags describe the backing state, so a Number
+  Proxy Entity can be unavailable even when its backing state is present and
+  marked available.
 - Reproducible Nix and Python development environment
 - Ruff, strict mypy, pytest, `nixd`, `nixfmt`, and shared VS Code tasks
 
@@ -342,19 +331,23 @@ details include manufacturer, model, model ID, hardware version, software versio
 and serial number. Use native Home Assistant device settings to edit names and areas
 or delete a Logical Device, and native entity settings to rename Proxy Entities. The
 integration exposes live sensor, binary-sensor, number, switch, climate, select,
-button, fan, light, and cover proxies.
+button, fan, light, and cover proxies. New Logical Devices start with the name
+**Logical Device** and no area. When creating or rebinding a Proxy Entity, the
+backing entity must have a registry entry or a current state. Rebinding keeps the
+proxy in the same domain.
 
 ## Development
 
 ### Requirements
 
-- Nix with flakes enabled
+- Nix with flakes enabled on x86_64 Linux or AArch64 Linux
 - direnv is optional but recommended
 - Git
 
 Python is supplied by the flake. A global Python installation is not required.
 
-The current development target is Home Assistant 2026.11.2 on Python 3.14.
+The current development target is Home Assistant 2026.11.2 on Python 3.14.2 or later
+within the Python 3.14 series.
 
 ### Set Up the Environment
 
@@ -378,6 +371,9 @@ With direnv installed, approve the committed `.envrc` instead:
 direnv allow
 uv sync
 ```
+
+The explicit `path:.` commands include untracked files in the flake source.
+The direnv configuration uses Git-based flake resolution and can omit those files.
 
 ### Deploy to Barbie for Dogfooding
 

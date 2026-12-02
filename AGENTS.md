@@ -59,14 +59,16 @@ physical, software-defined, or virtual.
   authoritative for logical-device names, areas, and descriptive metadata.
 - Home Assistant's entity registry is authoritative for proxy names. Do not persist
   proxy display names in integration storage.
-- A proxy's initial native name is the backing device name plus backing entity name
-  when a backing device exists, otherwise the backing entity name alone.
+- A proxy's initial native name uses the backing entity's registry name, then its
+  friendly state name or a humanized entity ID as fallbacks. Prefix the backing
+  device name when the device has one.
 - A proxy unique ID must not depend on its name, entity ID, backing entity, backing
   device, or logical-device display name.
 - Renaming or moving a logical device must preserve proxy identities.
 - Rebinding a proxy must preserve its unique ID and entity-registry identity.
-- Store the backing entity-registry entry ID when available, plus its last known
-  entity ID. Use an entity-ID-only binding for entities without registry entries.
+- Store the backing entity-registry entry ID when available, plus the entity ID
+  recorded at creation or rebinding. Resolve ordinary renames through the registry
+  at runtime. Use an entity-ID-only binding for entities without registry entries.
   If a stored registry identity no longer resolves, the proxy becomes unavailable
   until that identity resolves again or the user rebinds the proxy.
 - Persisted data is parsed at the storage boundary into typed immutable models.
@@ -109,6 +111,8 @@ Out of scope for the MVP:
 - Binary sensors mirror binary state, device class, and availability.
 - Numbers mirror native value, minimum, maximum, step, mode, native unit, device
   class, and availability, and delegate `set_value` to the backing number.
+  An unknown, malformed, or non-finite backing value also makes the proxy
+  unavailable.
 - Switches mirror on/off state and delegate `turn_on` and `turn_off` to the backing
   switch.
 - Climate proxies mirror HVAC mode, action, current temperature, and supported
@@ -139,7 +143,9 @@ Out of scope for the MVP:
 ## UI Direction
 
 - Use native Home Assistant config and options flows for the MVP.
-- Use native selectors, including entity and area selectors.
+- Use native selectors. Configure uses an entity selector for backing entities and
+  shows area names in the Logical Device dropdown when available. Use Home
+  Assistant's native device settings to change a Logical Device's area.
 - A dedicated management panel is deferred until the backend lifecycle is proven.
 - Keep managers independent of the temporary options-flow UI so a future WebSocket
   API and panel can replace it cleanly.
@@ -192,9 +198,10 @@ Implemented:
 - Live light proxies with on/off, brightness, and color temperature controls
 - Live cover proxies with movement state and supported position controls
 - Native proxy-creation options flow with supported-domain filtering, registry
-  identity capture, self-proxy rejection, and a scheduled config-entry reload
-- Native identity-preserving proxy source-rebinding flow with platform filtering,
-  registry identity capture, source validation, and a scheduled config-entry reload
+  identity capture, proxy-to-proxy rejection, and a scheduled config-entry reload.
+  The backing entity must have a registry entry or a current state.
+- Native identity-preserving proxy source-rebinding flow with the same source
+  validation, a same-domain requirement, and a scheduled config-entry reload
 - Native proxy-deletion options flow with persistent, entity-registry, and runtime
   cleanup that preserves backing entities and parent logical devices
 - Radio-based initial Configure form that separates Logical Device creation from
@@ -212,9 +219,12 @@ Implemented:
   light command forwarding and capability changes on rebind
 - Home Assistant runtime tests for cover movement, position forwarding, and
   capability changes on rebind
-- End-to-end Home Assistant runtime coverage for Logical Device and Proxy Entity
-  creation, proxy rebinding, and confirmed proxy deletion through Configure
-- Privacy-preserving config-entry diagnostics for proxy and registry health
+- End-to-end Home Assistant runtime coverage for one sensor scenario through
+  Configure. The test creates a Logical Device and Proxy Entity, rebinds the proxy,
+  and confirms its deletion.
+- Config-entry diagnostics with aliased identifiers, platform counts, and
+  registry and backing-state health flags. Backing availability in diagnostics
+  describes only the backing state, independently of proxy value validation.
 - Python 3.14 Nix development shell and locked Python dependencies
 - Ruff, strict mypy, pytest, VS Code tasks, `nixd`, and `nixfmt`
 
@@ -277,7 +287,8 @@ of `manager.py` as those features are introduced.
 
 ## Development Environment
 
-`flake.nix` is the canonical development entry point. Do not assume a global Python.
+`flake.nix` is the canonical development entry point. It defines outputs for
+`x86_64-linux` and `aarch64-linux`. Do not assume a global Python.
 
 Initial setup:
 
@@ -309,10 +320,11 @@ integration-specific directory. The command uses scoped `rsync --delete-delay`; 
 Python code changes. Barbie's configuration root is protected, so the remote rsync
 process runs through `sudo`.
 
-The project currently targets Home Assistant 2026.11.2 and Python 3.14. Before
-changing Home Assistant versions or using uncertain APIs, verify them against the
-installed Home Assistant source and current official developer documentation. Prefer
-installed source as the exact-version authority.
+The project currently targets Home Assistant 2026.11.2 and Python 3.14.2 or later
+within the Python 3.14 series. Before changing Home Assistant versions or using
+uncertain APIs, verify them against the installed Home Assistant source and current
+official developer documentation. Prefer installed source as the exact-version
+authority.
 
 ## Python and Type-Checking Standards
 
