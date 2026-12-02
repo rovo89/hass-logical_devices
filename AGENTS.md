@@ -7,8 +7,10 @@ in this repository. Read it before changing code.
 
 Logical Devices (`logical_devices`) is an Apache-2.0-licensed Home Assistant custom
 integration. It creates user-defined logical devices containing proxy entities backed
-by existing Home Assistant entities. Public release packaging, GitHub mirroring, and
-HACS distribution are deferred during dogfooding.
+by existing Home Assistant entities. Development and issue tracking use the
+[canonical Forgejo repository](https://forgejo.goldenranch.app/sarah/hass-logical_devices).
+The [GitHub mirror](https://github.com/sdellysse/hass-logical_devices) provides
+custom-repository installation through Home Assistant Marketplace.
 
 The central invariant is:
 
@@ -227,14 +229,15 @@ Implemented:
   describes only the backing state, independently of proxy value validation.
 - Python 3.14 Nix development shell and locked Python dependencies
 - Ruff, strict mypy, pytest, VS Code tasks, `nixd`, and `nixfmt`
+- GitHub mirror and root `hacs.json` for Marketplace custom-repository installation
+- GitHub workflows for HACS and hassfest validation and draft release packaging
 
-Not yet implemented:
+Marketplace catalog submission requires a published GitHub release and passing
+validation runs. Follow the release and catalog instructions in [README.md](README.md#releases-and-marketplace-catalog).
 
-- Release packaging, GitHub mirroring, and HACS distribution (deferred)
-
-There is no fixed feature milestone during dogfooding. Prioritize concrete findings
-from Barbie as small regression-tested commits. Public distribution remains
-explicitly deferred.
+Version 0.9.0 is the dogfooding milestone for 1.0. Follow the
+[1.0 release checklist](README.md#10-release-checklist) and prioritize concrete
+findings from Barbie as small regression-tested commits.
 
 ## Repository Layout
 
@@ -277,6 +280,8 @@ flake.nix            Canonical development shell and Nix checks
 flake.lock           Locked Nix inputs
 pyproject.toml       Python dependencies and tool configuration
 uv.lock              Locked Python environment
+hacs.json            Home Assistant Marketplace repository metadata
+.github/workflows/   Marketplace validation and draft GitHub release packaging
 .vscode/             Shared editor recommendations, settings, and tasks
 LICENSE              Apache License 2.0
 ```

@@ -8,13 +8,13 @@ Logical Devices is a custom integration for [Home Assistant](https://www.home-as
 that creates stable, user-defined devices composed of proxy entities backed by
 existing Home Assistant entities.
 
-Repository: <https://forgejo.goldenranch.app/sarah/hass-logical_devices>
+- [Canonical Forgejo repository](https://forgejo.goldenranch.app/sarah/hass-logical_devices)
+- [GitHub mirror for Home Assistant Marketplace](https://github.com/sdellysse/hass-logical_devices)
 
 > [!WARNING]
-> Logical Devices is in early development. Ten proxy platforms and native management
-> flows are available for dogfooding. Public distribution is deferred. Do not install
-> this repository on a production Home Assistant instance unless you are prepared to
-> test incomplete software and recover from breaking changes.
+> Logical Devices is preparing for 1.0. Version 0.9.0 is for dogfooding the ten
+> supported proxy platforms and native management flows.
+> See the [1.0 release checklist](#10-release-checklist).
 
 ## Why Logical Devices?
 
@@ -300,20 +300,30 @@ Implemented:
 - Reproducible Nix and Python development environment
 - Ruff, strict mypy, pytest, `nixd`, `nixfmt`, and shared VS Code tasks
 
-Deferred or not yet implemented:
-
-- Release packaging and marketplace distribution (deferred during dogfooding)
-
 See the [issue tracker](https://forgejo.goldenranch.app/sarah/hass-logical_devices/issues)
 for active work and dogfooding findings.
 
 ## Installation
 
-There is no supported end-user release yet. Public release packaging and marketplace
-distribution are deferred while the integration is dogfooded. HACS currently
-[requires a public GitHub repository](https://www.hacs.xyz/docs/faq/other_git_providers/),
-so supporting it would also require an explicit decision to maintain a GitHub mirror
-of this canonical Forgejo repository.
+### Home Assistant Marketplace
+
+Use Home Assistant 2026.12.0 or later. Until the Marketplace catalog lists
+Logical Devices, add the GitHub mirror as a custom repository. The Marketplace
+installs the latest published release, or the mirror's default branch if there
+are no releases yet.
+
+1. Open **Settings → Marketplace** and select **Add from link**.
+2. Connect your GitHub account if prompted.
+3. Enter `https://github.com/sdellysse/hass-logical_devices` and select **Add**.
+   If asked for the repository type, select **Integration**.
+4. Open **Logical Devices** in the Marketplace and select **Install**. Restart
+   Home Assistant if prompted.
+5. Complete the integration setup when it opens, or go to
+   **Settings → Devices & services → Add integration** and select **Logical Devices**.
+
+[Home Assistant Marketplace documentation](https://www.home-assistant.io/integrations/marketplace/#adding-a-custom-repository)
+
+### Manual installation for development
 
 For development testing, clone the repository and link or copy
 `custom_components/logical_devices` into the Home Assistant configuration directory:
@@ -324,6 +334,8 @@ For development testing, clone the repository and link or copy
 
 Restart Home Assistant after initially installing the custom integration, then add
 **Logical Devices** from **Settings → Devices & services → Add integration**.
+
+### Configuration
 
 The Configure dialog creates Logical Devices and manages device details, proxy
 creation, source rebinding, and proxy deletion for a selected Logical Device. Device
@@ -465,6 +477,64 @@ backend managers.
 
 For the complete engineering invariants and agent workflow, see
 [AGENTS.md](AGENTS.md).
+
+## 1.0 release checklist
+
+- [ ] **Publish 0.9.0 from a Forgejo tag.** Get passing HACS and hassfest runs on
+  the GitHub mirror, verify the draft ZIP and release notes, and publish the
+  release using the workflow below.
+- [ ] **Verify installation on Home Assistant 2026.12.0.** Install 0.9.0 from the
+  Marketplace on a clean instance, add the integration through the UI, and
+  verify that the manual ZIP installs the same integration.
+- [ ] **Dogfood the supported scope on Barbie.** Exercise all ten proxy platforms,
+  including delegated controls where applicable. Check creation, rename, rebind,
+  deletion, restart, and recovery when a backing entity disappears and returns.
+  Confirm proxy identities survive rename and rebind and deletion leaves backing
+  entities and devices intact.
+- [ ] **Close release-blocking findings.** Track findings in Forgejo and add
+  regression tests for fixes. Treat broken installation, data loss, proxy ID
+  changes, backing resource changes, and failures in documented behavior as
+  blockers. Keep new platforms and the dedicated management panel outside this
+  milestone.
+- [ ] **Verify the upgrade and publish 1.0.0.** Run the full development checks
+  and mirror validation. Upgrade a populated 0.9.x installation to the intended
+  1.0.0 build and verify that Logical Devices, Proxy Entities, backing bindings,
+  and existing automation references survive a restart. Publish the tagged
+  release with upgrade notes and verify that the Marketplace offers it.
+
+Submit to the Marketplace catalog once 0.9.0 is published and validation is
+green. Catalog review can run alongside dogfooding. Users can install from the
+custom repository while the submission is pending.
+
+## Releases and Marketplace catalog
+
+1. Set the integration version in
+   [manifest.json](custom_components/logical_devices/manifest.json), run the
+   development checks, and land the release commit on Forgejo. Confirm that
+   GitHub has synced the commit and that **Marketplace validation** passes.
+2. Tag that commit on Forgejo as `vX.Y.Z` using the manifest version. Confirm the
+   tag exists on the GitHub mirror. If the mirror does not sync tags, push the
+   same tag to GitHub.
+3. On the GitHub mirror, open **Actions → Release Logical Devices → Run workflow**,
+   select the release tag or a branch pointing to the tagged commit under
+   **Use workflow from**, and enter the release tag in the **tag** field. The
+   workflow runs HACS and hassfest, then creates a draft
+   GitHub release with `logical_devices.zip`. The ZIP contains the installable
+   `custom_components/logical_devices` tree for manual installs. Marketplace
+   installs use the tagged source.
+4. Review the generated release notes and ZIP in the draft, then publish the
+   release.
+
+For the first catalog submission, confirm the GitHub mirror is public and
+unarchived, set a description and topics such as `home-assistant` and `hacs`, and
+enable GitHub Issues. The integration's issue tracker remains on Forgejo.
+
+After publishing, use the repository owner's personal GitHub account to fork
+`hacs/default` and add `sdellysse/hass-logical_devices` in alphabetical order to
+the `integration` file. Open a pull request against `master`, allow maintainer edits,
+and complete the upstream checklist with links to the published release and
+passing HACS and hassfest runs. Follow the
+[Home Assistant catalog submission guide](https://contributors.home-assistant.io/marketplace/guides/catalog/).
 
 ## Contributing
 
