@@ -304,13 +304,15 @@ Implemented:
   light command forwarding and capability changes on rebind
 - Home Assistant runtime tests for cover movement, position forwarding, and
   capability changes on rebind
+- End-to-end Home Assistant runtime test that uses Configure to create a Logical
+  Device and Proxy Entity, then rebind and delete the proxy while preserving both
+  backing entities
 - Privacy-preserving config-entry diagnostics for proxy and registry health
 - Reproducible Nix and Python development environment
 - Ruff, strict mypy, pytest, `nixd`, `nixfmt`, and shared VS Code tasks
 
 Deferred or not yet implemented:
 
-- End-to-end tests that drive the native management flow against the live runtime
 - Release packaging and marketplace distribution (deferred during dogfooding)
 
 See the [issue tracker](https://forgejo.goldenranch.app/sarah/hass-logical_devices/issues)

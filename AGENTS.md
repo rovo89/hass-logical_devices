@@ -212,13 +212,14 @@ Implemented:
   light command forwarding and capability changes on rebind
 - Home Assistant runtime tests for cover movement, position forwarding, and
   capability changes on rebind
+- End-to-end Home Assistant runtime coverage for Logical Device and Proxy Entity
+  creation, proxy rebinding, and confirmed proxy deletion through Configure
 - Privacy-preserving config-entry diagnostics for proxy and registry health
 - Python 3.14 Nix development shell and locked Python dependencies
 - Ruff, strict mypy, pytest, VS Code tasks, `nixd`, and `nixfmt`
 
 Not yet implemented:
 
-- End-to-end tests that drive the native management flow against the live runtime
 - Release packaging, GitHub mirroring, and HACS distribution (deferred)
 
 There is no fixed feature milestone during dogfooding. Prioritize concrete findings
@@ -259,6 +260,7 @@ tests/
   test_cover.py      Runtime cover command and capability rebind tests
   test_fan.py        Runtime fan command and capability rebind tests
   test_light.py      Runtime light command and capability rebind tests
+  test_management_flow.py  End-to-end Configure flow and live proxy lifecycle test
   test_select.py     Runtime select choice, command, and rebind tests
   test_*.py          Focused unit and lifecycle tests
 flake.nix            Canonical development shell and Nix checks
