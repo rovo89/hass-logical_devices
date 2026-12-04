@@ -11,6 +11,12 @@ existing Home Assistant entities.
 - [Canonical Forgejo repository](https://forgejo.goldenranch.app/sarah/hass-logical_devices)
 - [GitHub mirror for Home Assistant Marketplace](https://github.com/sdellysse/hass-logical_devices)
 
+> [!NOTE]
+> This is the rovo89 fork. On top of upstream 0.9.0 it adds disconnecting a proxy
+> from its backing entity and opt-in running totals for cumulative sensor proxies.
+> Install it with Marketplace **Add from link** using
+> `https://github.com/rovo89/hass-logical_devices`.
+
 > [!WARNING]
 > Logical Devices is preparing for 1.0. Version 0.9.0 is for dogfooding the ten
 > supported proxy platforms and native management flows.

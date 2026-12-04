@@ -8,5 +8,5 @@
   "integration_type": "hub",
   "iot_class": "calculated",
   "issue_tracker": "https://forgejo.goldenranch.app/sarah/hass-logical_devices/issues",
-  "version": "0.9.0"
+  "version": "0.9.0+rovo89.1"
 }
