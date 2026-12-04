@@ -65,7 +65,10 @@ class ProxyDefinition:
     """Persistent identity and backing reference for a proxy entity.
 
     An unbound proxy keeps its last backing reference for its initial name only;
-    it neither resolves nor subscribes to it.
+    it neither resolves nor subscribes to it. ``binding_generation`` increases
+    whenever the backing reference is set or cleared. A running-total sensor
+    proxy accumulates its backing counter in ``running_total_unit`` instead of
+    mirroring it.
     """
 
     id: str
@@ -74,6 +77,9 @@ class ProxyDefinition:
     backing_entity_id: str
     backing_entity_registry_id: str | None = None
     bound: bool = True
+    binding_generation: int = 0
+    running_total: bool = False
+    running_total_unit: str | None = None
 
     def as_dict(self) -> dict[str, StoredValue]:
         """Return a JSON-serializable representation."""
@@ -84,6 +90,9 @@ class ProxyDefinition:
             "backing_entity_id": self.backing_entity_id,
             "backing_entity_registry_id": self.backing_entity_registry_id,
             "bound": self.bound,
+            "binding_generation": self.binding_generation,
+            "running_total": self.running_total,
+            "running_total_unit": self.running_total_unit,
         }
 
     @classmethod
@@ -115,10 +124,8 @@ class ProxyDefinition:
             raise InvalidStoredDataError(
                 "proxy backing_entity_registry_id must be a string or null"
             )
-        # Definitions stored before unbinding existed are bound.
-        bound = raw.get("bound", True)
-        if not isinstance(bound, bool):
-            raise InvalidStoredDataError("proxy bound must be a boolean")
+        bound, binding_generation = _parse_binding(raw)
+        running_total, running_total_unit = _parse_running_total(raw, platform)
         return cls(
             id=proxy_id,
             logical_device_id=logical_device_id,
@@ -126,7 +133,48 @@ class ProxyDefinition:
             backing_entity_id=backing_entity_id,
             backing_entity_registry_id=backing_registry_id,
             bound=bound,
+            binding_generation=binding_generation,
+            running_total=running_total,
+            running_total_unit=running_total_unit,
         )
+
+
+def _parse_binding(raw: dict[Any, Any]) -> tuple[bool, int]:
+    """Parse binding state; older definitions are bound, first generation."""
+    bound = raw.get("bound", True)
+    binding_generation = raw.get("binding_generation", 0)
+    if not isinstance(bound, bool):
+        raise InvalidStoredDataError("proxy bound must be a boolean")
+    if (
+        isinstance(binding_generation, bool)
+        or not isinstance(binding_generation, int)
+        or binding_generation < 0
+    ):
+        raise InvalidStoredDataError(
+            "proxy binding_generation must be a non-negative integer"
+        )
+    return bound, binding_generation
+
+
+def _parse_running_total(raw: dict[Any, Any], platform: str) -> tuple[bool, str | None]:
+    """Parse the running-total mode; older definitions mirror their backing."""
+    running_total = raw.get("running_total", False)
+    unit = raw.get("running_total_unit")
+    if not isinstance(running_total, bool):
+        raise InvalidStoredDataError("proxy running_total must be a boolean")
+    if not running_total:
+        if unit is not None:
+            raise InvalidStoredDataError(
+                "proxy running_total_unit requires running_total"
+            )
+        return False, None
+    if platform != "sensor":
+        raise InvalidStoredDataError("only sensor proxies can keep a running total")
+    if not isinstance(unit, str) or not unit:
+        raise InvalidStoredDataError(
+            "proxy running_total_unit must be a non-empty string"
+        )
+    return True, unit
 
 
 @dataclass(frozen=True, slots=True)

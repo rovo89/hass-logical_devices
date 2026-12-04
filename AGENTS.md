@@ -79,6 +79,8 @@ physical, software-defined, or virtual.
   Reject malformed or inconsistent stored data explicitly.
 - Removing a proxy permanently removes its entity-registry entry. Re-adding the same
   source creates a new proxy identity.
+- Every connect, rebind, or disconnect increases the proxy's persisted
+  `binding_generation`. Definitions stored without it start at generation 0.
 
 ## MVP Scope
 
@@ -95,7 +97,8 @@ platform-independent.
 
 Out of scope for the MVP:
 
-- Computed or multi-source entities
+- Computed or multi-source entities, apart from the opt-in running total of one
+  cumulative backing sensor
 - Expression engines
 - Automatic backing-device imports
 - Moving backing entities between devices
@@ -112,6 +115,16 @@ Out of scope for the MVP:
 - Sensors mirror native value, native unit, device class, enum options, state class,
   effective display precision, availability, and only attributes appropriate for a
   sensor.
+- A sensor proxy created with *Keep a running total* (`running_total`) does not
+  mirror its cumulative backing counter. It publishes state class `total` with its
+  own `last_reset` (the start of the total), counts only the counter's growth while
+  bound (`carry + reading - baseline`), and starts a new segment at the first
+  reading of each binding generation, so disconnecting or rebinding never makes it
+  jump. Backing resets count from zero as in Home Assistant statistics: a changed
+  `last_reset`, or a `total_increasing` drop below 90 percent of the last reading.
+  Compatible units are converted into the unit fixed at creation. The running total
+  restores its state before it subscribes to the backing entity. Creating or
+  rebinding one requires a cumulative sensor with a convertible unit.
 - Binary sensors mirror binary state, device class, and availability.
 - Numbers mirror native value, minimum, maximum, step, mode, native unit, device
   class, and availability, and delegate `set_value` to the backing number.
@@ -211,6 +224,10 @@ Implemented:
 - Native identity-preserving proxy disconnect action; unbound proxies are
   unavailable, keep their registry identity, and connect again through the
   rebind flow
+- Opt-in running-total sensor proxies for cumulative backing counters, with
+  generation-based segments, Home Assistant-compatible reset handling, unit
+  conversion, restore before subscription, Configure validation, and diagnostics
+  for running totals sharing one backing counter
 - Native proxy-deletion options flow with persistent, entity-registry, and runtime
   cleanup that preserves backing entities and parent logical devices
 - Radio-based initial Configure form that separates Logical Device creation from
@@ -267,7 +284,8 @@ custom_components/logical_devices/
   number.py         Live number proxy platform and command forwarding
   proxy_name.py     Home Assistant-native initial proxy naming
   select.py         Live select proxy platform and command forwarding
-  sensor.py         Live sensor proxy platform
+  running_total.py  Running-total accounting for cumulative sensor proxies
+  sensor.py         Live sensor proxy platform and running-total sensor proxies
   switch.py         Live switch proxy platform and command forwarding
   manifest.json     Home Assistant integration manifest
   strings.json      Source UI strings
@@ -281,6 +299,8 @@ tests/
   test_fan.py        Runtime fan command and capability rebind tests
   test_light.py      Runtime light command and capability rebind tests
   test_management_flow.py  End-to-end Configure flow and live proxy lifecycle test
+  test_running_total.py    Running-total accounting, readings, and units
+  test_running_total_flow.py  End-to-end running totals across bindings and restarts
   test_select.py     Runtime select choice, command, and rebind tests
   test_*.py          Focused unit and lifecycle tests
 flake.nix            Canonical development shell and Nix checks

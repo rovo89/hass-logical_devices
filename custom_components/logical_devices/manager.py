@@ -185,8 +185,12 @@ class LogicalDeviceManager:
         platform: ProxyPlatform,
         backing_entity_id: str,
         backing_entity_registry_id: str | None,
+        running_total_unit: str | None = None,
     ) -> ProxyDefinition:
-        """Create a stable proxy definition."""
+        """Create a stable proxy definition.
+
+        A running_total_unit makes a sensor proxy keep a running total in that unit.
+        """
         self.get(logical_device_id)
         proxy = ProxyDefinition.from_dict(
             ProxyDefinition(
@@ -195,6 +199,8 @@ class LogicalDeviceManager:
                 platform=platform,
                 backing_entity_id=backing_entity_id,
                 backing_entity_registry_id=backing_entity_registry_id,
+                running_total=running_total_unit is not None,
+                running_total_unit=running_total_unit,
             ).as_dict()
         )
         self._data = replace(self._data, proxies=(*self._data.proxies, proxy))
@@ -216,6 +222,7 @@ class LogicalDeviceManager:
                 backing_entity_id=backing_entity_id,
                 backing_entity_registry_id=backing_entity_registry_id,
                 bound=True,
+                binding_generation=current.binding_generation + 1,
             )
         )
 
@@ -224,7 +231,13 @@ class LogicalDeviceManager:
         current = self.get_proxy(proxy_id)
         if not current.bound:
             return current
-        return await self._async_replace_proxy(replace(current, bound=False))
+        return await self._async_replace_proxy(
+            replace(
+                current,
+                bound=False,
+                binding_generation=current.binding_generation + 1,
+            )
+        )
 
     async def _async_replace_proxy(self, proxy: ProxyDefinition) -> ProxyDefinition:
         """Validate, store, and persist a changed proxy definition."""

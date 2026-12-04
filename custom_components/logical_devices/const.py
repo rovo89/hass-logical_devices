@@ -11,6 +11,7 @@ CONF_ACTION: Final = "action"
 CONF_BACKING_ENTITY_ID: Final = "backing_entity_id"
 CONF_DEVICE_ID: Final = "device_id"
 CONF_PROXY_ID: Final = "proxy_id"
+CONF_RUNNING_TOTAL: Final = "running_total"
 
 ACTION_CREATE: Final = "create"
 ACTION_CREATE_PROXY: Final = "create_proxy"

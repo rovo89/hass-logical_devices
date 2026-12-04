@@ -26,6 +26,7 @@ from .const import (
     CONF_MODEL,
     CONF_MODEL_ID,
     CONF_PROXY_ID,
+    CONF_RUNNING_TOTAL,
     CONF_SERIAL_NUMBER,
     CONF_SOFTWARE_VERSION,
     DOMAIN,
@@ -33,6 +34,7 @@ from .const import (
     MODEL,
 )
 from .manager import LogicalDeviceDetails
+from .running_total import cumulative_unit, units_compatible
 
 if TYPE_CHECKING:
     from .models import ProxyPlatform
@@ -295,8 +297,14 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
         errors: dict[str, str] = {}
         if user_input is not None:
             backing_entity_id = user_input[CONF_BACKING_ENTITY_ID]
+            running_total = bool(user_input.get(CONF_RUNNING_TOTAL, False))
             platform = self._proxy_platform(backing_entity_id)
             registry_entry = er.async_get(self.hass).async_get(backing_entity_id)
+            running_total_unit = (
+                cumulative_unit(self.hass, backing_entity_id)
+                if running_total and platform == "sensor"
+                else None
+            )
             if (
                 platform is None
                 or (
@@ -306,6 +314,8 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
                 or (registry_entry is not None and registry_entry.platform == DOMAIN)
             ):
                 errors["base"] = "invalid_backing_entity"
+            elif running_total and running_total_unit is None:
+                errors["base"] = "invalid_running_total_backing"
             else:
                 await self.config_entry.runtime_data.async_create_proxy(
                     self._logical_device_id,
@@ -314,6 +324,7 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
                     backing_entity_registry_id=(
                         registry_entry.id if registry_entry is not None else None
                     ),
+                    running_total_unit=running_total_unit,
                 )
                 self.hass.config_entries.async_schedule_reload(
                     self.config_entry.entry_id
@@ -328,6 +339,9 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
                             domain=list(SUPPORTED_PROXY_DOMAINS)
                         )
                     ),
+                    probatio.Optional(
+                        CONF_RUNNING_TOTAL, default=False
+                    ): selector.BooleanSelector(),
                 }
             ),
             errors=errors,
@@ -446,6 +460,10 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
                 or (registry_entry is not None and registry_entry.platform == DOMAIN)
             ):
                 errors["base"] = "invalid_backing_entity"
+            elif proxy.running_total_unit is not None and not self._can_run_total(
+                backing_entity_id, proxy.running_total_unit
+            ):
+                errors["base"] = "invalid_running_total_backing"
             else:
                 await manager.async_rebind_proxy(
                     proxy.id,
@@ -532,6 +550,11 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
                 f"{name} ({area_name})" if area_name is not None else name
             )
         return labels
+
+    def _can_run_total(self, entity_id: str, unit: str) -> bool:
+        """Return whether a running total in unit can continue from entity_id."""
+        backing_unit = cumulative_unit(self.hass, entity_id)
+        return backing_unit is not None and units_compatible(backing_unit, unit)
 
     @staticmethod
     def _proxy_platform(entity_id: str) -> ProxyPlatform | None:

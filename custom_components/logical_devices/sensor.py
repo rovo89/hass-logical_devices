@@ -1,5 +1,6 @@
 """Sensor proxies for Logical Devices."""
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.sensor import (
@@ -18,13 +19,18 @@ from homeassistant.core import HomeAssistant, State, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.restore_state import ExtraStoredData, RestoreEntity
 from homeassistant.helpers.typing import StateType
+from homeassistant.util import dt as dt_util
 
 from .backing_entity import BackingEntityResolver
 from .const import DOMAIN
 from .proxy_name import resolve_proxy_name
+from .running_total import RunningTotal, reading_from_state
 
 if TYPE_CHECKING:
+    from datetime import datetime
+
     from . import LogicalDevicesConfigEntry
     from .models import ProxyDefinition
 
@@ -36,7 +42,11 @@ async def async_setup_entry(
 ) -> None:
     """Set up persisted sensor proxies for a config entry."""
     async_add_entities(
-        LogicalDeviceSensor(hass, proxy)
+        (
+            LogicalDeviceRunningTotalSensor(hass, proxy)
+            if proxy.running_total
+            else LogicalDeviceSensor(hass, proxy)
+        )
         for proxy in entry.runtime_data.proxies
         if proxy.platform == "sensor"
     )
@@ -153,3 +163,89 @@ class LogicalDeviceSensor(SensorEntity):
         if self._backing_state is None:
             return None
         return self._backing_state.attributes.get(name)
+
+
+@dataclass(frozen=True, slots=True)
+class RunningTotalExtraData(ExtraStoredData):
+    """Restorable state of a running-total sensor proxy."""
+
+    total: dict[str, Any]
+    started: str
+
+    def as_dict(self) -> dict[str, Any]:
+        """Return a JSON-serializable representation."""
+        return {"total": self.total, "started": self.started}
+
+
+class LogicalDeviceRunningTotalSensor(LogicalDeviceSensor, RestoreEntity):
+    """A sensor proxy keeping a running total of its cumulative backing counter.
+
+    The total grows only with the backing counter's growth while bound, survives
+    restarts, and continues without a jump after the proxy is disconnected or
+    rebound to another counter. It is published as a ``total`` sensor whose
+    ``last_reset`` is the start of the running total.
+    """
+
+    def __init__(self, hass: HomeAssistant, definition: ProxyDefinition) -> None:
+        """Initialize a running-total sensor proxy."""
+        super().__init__(hass, definition)
+        if definition.running_total_unit is None:  # The model guarantees a unit.
+            raise ValueError(definition.id)
+        self._unit = definition.running_total_unit
+        self._binding_generation = definition.binding_generation
+        self._total = RunningTotal()
+        self._started = dt_util.utcnow()
+        self._has_reading = False
+
+    @property
+    def available(self) -> bool:
+        """Return whether the bound backing counter supplies a usable reading."""
+        return self._has_reading
+
+    @property
+    def native_value(self) -> StateType:
+        """Return the running total."""
+        return self._total.value if self._has_reading else None
+
+    @property
+    def native_unit_of_measurement(self) -> str | None:
+        """Return the unit fixed when the running total was created."""
+        return self._unit
+
+    @property
+    def state_class(self) -> SensorStateClass | None:
+        """Return the total state class of a running total."""
+        return SensorStateClass.TOTAL
+
+    @property
+    def last_reset(self) -> datetime | None:
+        """Return when the running total started."""
+        return self._started
+
+    @property
+    def extra_restore_state_data(self) -> RunningTotalExtraData:
+        """Return the state needed to continue the total after a restart."""
+        return RunningTotalExtraData(
+            total=self._total.as_dict(),
+            started=self._started.isoformat(),
+        )
+
+    async def async_added_to_hass(self) -> None:
+        """Restore the total before the first backing reading arrives."""
+        if (extra := await self.async_get_last_extra_data()) is not None:
+            data = extra.as_dict()
+            if (total := RunningTotal.from_dict(data.get("total"))) is not None:
+                self._total = total
+            started = data.get("started")
+            if isinstance(started, str) and (parsed := dt_util.parse_datetime(started)):
+                self._started = parsed
+        await super().async_added_to_hass()
+
+    @callback
+    def _async_backing_state_updated(self, state: State | None) -> None:
+        """Account for a backing reading and publish the running total."""
+        reading = reading_from_state(state, self._unit)
+        self._has_reading = reading is not None
+        if reading is not None:
+            self._total.observe(reading, self._binding_generation)
+        super()._async_backing_state_updated(state)

@@ -39,7 +39,11 @@
       "create_proxy": {
         "title": "Create proxy",
         "data": {
-          "backing_entity_id": "Backing entity"
+          "backing_entity_id": "Backing entity",
+          "running_total": "Keep a running total (counts only while connected)"
+        },
+        "data_description": {
+          "running_total": "For cumulative sensors such as energy meters. The proxy adds up what its backing entity counts while connected and keeps its total when you disconnect it or change the backing entity."
         }
       },
       "select_proxy": {
@@ -69,7 +73,8 @@
       }
     },
     "error": {
-      "invalid_backing_entity": "Select an existing sensor, binary sensor, number, switch, climate, select, button, fan, light, or cover entity that is not another Logical Devices proxy."
+      "invalid_backing_entity": "Select an existing sensor, binary sensor, number, switch, climate, select, button, fan, light, or cover entity that is not another Logical Devices proxy.",
+      "invalid_running_total_backing": "A running total needs a cumulative sensor (state class total or total increasing) whose unit can be converted to the running total's unit."
     }
   }
 }

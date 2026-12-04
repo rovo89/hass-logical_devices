@@ -108,3 +108,60 @@ def test_invalid_binding_state_is_rejected(changes: dict[str, object]) -> None:
     """A malformed bound flag fails explicitly."""
     with pytest.raises(InvalidStoredDataError):
         IntegrationData.from_dict(_stored_proxy(**changes))
+
+
+def test_legacy_proxy_definitions_mirror_first_generation() -> None:
+    """Older definitions start at generation zero and mirror their backing."""
+    (proxy,) = IntegrationData.from_dict(_stored_proxy()).proxies
+
+    assert proxy.binding_generation == 0
+    assert proxy.running_total is False
+    assert proxy.running_total_unit is None
+
+
+def test_running_total_proxy_round_trips() -> None:
+    """A running-total sensor proxy keeps its mode, unit, and generation."""
+    proxy = ProxyDefinition(
+        id="proxy",
+        logical_device_id="device",
+        platform="sensor",
+        backing_entity_id="sensor.meter",
+        binding_generation=4,
+        running_total=True,
+        running_total_unit="kWh",
+    )
+
+    assert ProxyDefinition.from_dict(proxy.as_dict()) == proxy
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"binding_generation": -1},
+        {"binding_generation": True},
+        {"binding_generation": "1"},
+        {"running_total": "yes"},
+        {"running_total": True, "running_total_unit": "kWh"},
+        {"running_total_unit": "kWh"},
+    ],
+)
+def test_invalid_switch_proxy_modes_are_rejected(changes: dict[str, object]) -> None:
+    """Malformed generations and running totals on switches fail explicitly."""
+    with pytest.raises(InvalidStoredDataError):
+        IntegrationData.from_dict(_stored_proxy(**changes))
+
+
+@pytest.mark.parametrize(
+    "unit",
+    [None, "", 5],
+)
+def test_running_total_requires_a_unit(unit: object) -> None:
+    """A running-total sensor proxy must store its unit."""
+    stored = _stored_proxy(
+        platform="sensor",
+        backing_entity_id="sensor.meter",
+        running_total=True,
+        running_total_unit=unit,
+    )
+    with pytest.raises(InvalidStoredDataError):
+        IntegrationData.from_dict(stored)

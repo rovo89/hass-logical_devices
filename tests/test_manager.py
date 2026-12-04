@@ -530,6 +530,7 @@ async def test_rebind_proxy_changes_only_backing_reference(tmp_path: Path) -> No
     assert rebound.backing_entity_id == "sensor.new_source"
     assert rebound.backing_entity_registry_id == "new-registry-id"
     assert rebound.bound is True
+    assert rebound.binding_generation == original.binding_generation + 1
     assert rebound.id == original.id
     assert rebound.logical_device_id == original.logical_device_id
     assert rebound.platform == original.platform
@@ -660,6 +661,7 @@ async def test_unbind_and_reconnect_preserve_identity(tmp_path: Path) -> None:
     unbound = await manager.async_unbind_proxy(original.id)
 
     assert unbound.bound is False
+    assert unbound.binding_generation == original.binding_generation + 1
     assert unbound.backing_entity_id == original.backing_entity_id
     assert unbound.id == original.id
     assert manager.proxies == (unbound,)
@@ -682,5 +684,34 @@ async def test_unbind_and_reconnect_preserve_identity(tmp_path: Path) -> None:
     )
 
     assert reconnected.bound is True
+    assert reconnected.binding_generation == unbound.binding_generation + 1
     assert reconnected.id == original.id
     assert manager.proxies == (reconnected,)
+
+
+async def test_create_running_total_proxy_stores_its_unit(tmp_path: Path) -> None:
+    """A running-total proxy is created with its fixed unit."""
+    hass = _hass(tmp_path)
+    manager = LogicalDeviceManager(hass, "config-entry-id")
+    logical_device = LogicalDevice("device-id")
+    store = FakeStore()
+    object.__setattr__(
+        manager,
+        "_data",
+        IntegrationData(logical_devices=(logical_device,)),
+    )
+    object.__setattr__(manager, "_store", store)
+
+    proxy = await manager.async_create_proxy(
+        logical_device.id,
+        platform="sensor",
+        backing_entity_id="sensor.meter",
+        backing_entity_registry_id=None,
+        running_total_unit="kWh",
+    )
+
+    assert proxy.running_total is True
+    assert proxy.running_total_unit == "kWh"
+    assert proxy.binding_generation == 0
+    assert manager.proxies == (proxy,)
+    assert store.saved[-1]["proxies"] == [proxy.as_dict()]

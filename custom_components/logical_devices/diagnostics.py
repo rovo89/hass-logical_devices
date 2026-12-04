@@ -35,6 +35,7 @@ class _DiagnosticsContext:
 
     logical_device_ids: set[str]
     aliases: _DiagnosticAliases
+    shared_running_total_backings: frozenset[str] = frozenset()
 
 
 async def async_get_config_entry_diagnostics(
@@ -46,7 +47,20 @@ async def async_get_config_entry_diagnostics(
     logical_device_ids = {device.id for device in manager.logical_devices}
     entity_registry = er.async_get(hass)
     platform_counts = Counter(proxy.platform for proxy in manager.proxies)
-    context = _DiagnosticsContext(logical_device_ids, _DiagnosticAliases())
+    # Two running totals on one backing counter would both count its growth.
+    running_total_backings = Counter(
+        resolved
+        for proxy in manager.proxies
+        if proxy.running_total
+        and (resolved := _resolve_backing(entity_registry, proxy)[1]) is not None
+    )
+    context = _DiagnosticsContext(
+        logical_device_ids,
+        _DiagnosticAliases(),
+        frozenset(
+            backing for backing, count in running_total_backings.items() if count > 1
+        ),
+    )
 
     return {
         "config_entry_version": entry.version,
@@ -92,23 +106,8 @@ def _proxy_diagnostics(
         DOMAIN,
         proxy.id,
     )
-    backing_registry_entry = (
-        entity_registry.async_get(proxy.backing_entity_registry_id)
-        if proxy.bound and proxy.backing_entity_registry_id is not None
-        else None
-    )
-    resolved_backing_entity_id = (
-        None
-        if not proxy.bound
-        else (
-            backing_registry_entry.entity_id
-            if backing_registry_entry is not None
-            else (
-                proxy.backing_entity_id
-                if proxy.backing_entity_registry_id is None
-                else None
-            )
-        )
+    backing_registry_entry, resolved_backing_entity_id = _resolve_backing(
+        entity_registry, proxy
     )
     backing_state = (
         hass.states.get(resolved_backing_entity_id)
@@ -134,6 +133,11 @@ def _proxy_diagnostics(
             warnings.append("missing_backing_entity")
         elif backing_state.state == STATE_UNAVAILABLE:
             warnings.append("backing_unavailable")
+        if (
+            proxy.running_total
+            and resolved_backing_entity_id in context.shared_running_total_backings
+        ):
+            warnings.append("shared_running_total_backing")
     if (resolved_backing_entity_id or proxy.backing_entity_id).partition(".")[
         0
     ] != proxy.platform:
@@ -147,6 +151,7 @@ def _proxy_diagnostics(
         "logical_device_exists": proxy.logical_device_id in context.logical_device_ids,
         "proxy_registry_entry_exists": proxy_entity_id is not None,
         "bound": proxy.bound,
+        "running_total": proxy.running_total,
         "proxy_entity_id": (
             aliases.alias(proxy_entity_id) if proxy_entity_id is not None else None
         ),
@@ -171,3 +176,16 @@ def _proxy_diagnostics(
         ),
         "warnings": warnings,
     }
+
+
+def _resolve_backing(
+    entity_registry: er.EntityRegistry,
+    proxy: ProxyDefinition,
+) -> tuple[er.RegistryEntry | None, str | None]:
+    """Return the backing registry entry and entity ID a bound proxy resolves to."""
+    if not proxy.bound:
+        return None, None
+    if proxy.backing_entity_registry_id is None:
+        return None, proxy.backing_entity_id
+    entry = entity_registry.async_get(proxy.backing_entity_registry_id)
+    return entry, entry.entity_id if entry is not None else None

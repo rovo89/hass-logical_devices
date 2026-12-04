@@ -292,3 +292,46 @@ async def test_unbound_proxy_reports_no_backing_faults(tmp_path: Path) -> None:
     assert proxy_diagnostics["backing_registry_entry_exists"] is None
     assert proxy_diagnostics["warnings"] == []
     assert "private" not in json.dumps(diagnostics)
+
+
+async def test_running_totals_sharing_a_backing_are_flagged(tmp_path: Path) -> None:
+    """Two running totals on one backing counter would double count it."""
+    hass = _hass(tmp_path)
+    device = LogicalDevice("private-device-id")
+    proxies = tuple(
+        ProxyDefinition(
+            id=f"private-proxy-{index}",
+            logical_device_id=device.id,
+            platform="sensor",
+            backing_entity_id="sensor.private_meter",
+            running_total=True,
+            running_total_unit="kWh",
+        )
+        for index in range(2)
+    )
+    mirror = ProxyDefinition(
+        id="private-mirror",
+        logical_device_id=device.id,
+        platform="sensor",
+        backing_entity_id="sensor.private_meter",
+    )
+    hass.states.async_set("sensor.private_meter", "100")
+    registry = FakeEntityRegistry(
+        proxy_entity_ids={
+            ("sensor", "logical_devices", proxy.id): f"sensor.{proxy.id}"
+            for proxy in (*proxies, mirror)
+        },
+    )
+
+    with patch.object(er, "async_get", return_value=registry):
+        diagnostics = await async_get_config_entry_diagnostics(
+            hass,
+            _entry((device,), (*proxies, mirror)),
+        )
+
+    first, second, mirrored = diagnostics["proxies"]
+    assert first["running_total"] is True
+    assert first["warnings"] == ["shared_running_total_backing"]
+    assert second["warnings"] == ["shared_running_total_backing"]
+    assert mirrored["running_total"] is False
+    assert mirrored["warnings"] == []

@@ -25,6 +25,7 @@ from custom_components.logical_devices.const import (
     CONF_MODEL,
     CONF_MODEL_ID,
     CONF_PROXY_ID,
+    CONF_RUNNING_TOTAL,
     CONF_SERIAL_NUMBER,
     CONF_SOFTWARE_VERSION,
     DOMAIN,
@@ -128,16 +129,18 @@ class FakeManager:
         platform: ProxyPlatform,
         backing_entity_id: str,
         backing_entity_registry_id: str | None,
+        running_total_unit: str | None = None,
     ) -> None:
         """Record a proxy creation request."""
-        self.created.append(
-            {
-                "logical_device_id": logical_device_id,
-                "platform": platform,
-                "backing_entity_id": backing_entity_id,
-                "backing_entity_registry_id": backing_entity_registry_id,
-            }
-        )
+        created: dict[str, str | None] = {
+            "logical_device_id": logical_device_id,
+            "platform": platform,
+            "backing_entity_id": backing_entity_id,
+            "backing_entity_registry_id": backing_entity_registry_id,
+        }
+        if running_total_unit is not None:
+            created["running_total_unit"] = running_total_unit
+        self.created.append(created)
 
     def get_proxy(self, proxy_id: str) -> ProxyDefinition:
         """Return the configured proxy."""
@@ -254,6 +257,7 @@ async def test_create_proxy_action_routes_to_native_form(tmp_path: Path) -> None
     schema = result_data["data_schema"]
     assert schema({CONF_BACKING_ENTITY_ID: "sensor.source"}) == {
         CONF_BACKING_ENTITY_ID: "sensor.source",
+        CONF_RUNNING_TOTAL: False,
     }
 
 

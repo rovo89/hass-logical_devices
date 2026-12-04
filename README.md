@@ -273,6 +273,10 @@ Implemented:
   registry identity capture, source validation, and a scheduled config-entry reload
 - Native proxy disconnect action. An unbound proxy is unavailable, keeps its
   identity and history, and connects again through the rebinding flow
+- Opt-in running totals for cumulative sensor proxies, for example energy meters.
+  The total counts only while a backing counter is connected, restores across
+  restarts, and continues without a jump after disconnecting or rebinding to a
+  counter with a different reading
 - Native proxy-deletion confirmation form with persistent and entity-registry
   cleanup and a scheduled config-entry reload. The backing entity and parent
   Logical Device are preserved.
@@ -350,6 +354,9 @@ button, fan, light, and cover proxies. New Logical Devices start with the name
 backing entity must have a registry entry or a current state. Rebinding keeps the
 proxy in the same domain. **Disconnect backing entity** leaves a proxy unbound and
 unavailable without deleting it; **Connect backing entity** binds it again.
+Selecting **Keep a running total** when creating a sensor proxy for a cumulative
+sensor (state class total or total increasing) makes the proxy add up what its
+backing counter counts while connected, instead of mirroring the counter.
 
 ## Development
 
