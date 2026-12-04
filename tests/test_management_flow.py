@@ -1,5 +1,6 @@
 """End-to-end tests of the native Configure flow and live proxy lifecycle."""
 
+from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr
@@ -13,6 +14,7 @@ from custom_components.logical_devices.const import (
     ACTION_MODIFY,
     ACTION_MODIFY_PROXY,
     ACTION_REBIND_PROXY,
+    ACTION_UNBIND_PROXY,
     CONF_ACTION,
     CONF_BACKING_ENTITY_ID,
     CONF_DEVICE_ID,
@@ -137,3 +139,91 @@ async def test_configure_creates_rebinds_and_deletes_live_proxy(
     assert hass.states.get(proxy_entity_id) is None
     assert _state(hass, original.entity_id) == "11"
     assert _state(hass, replacement.entity_id) == "22"
+
+
+async def test_configure_disconnects_and_reconnects_live_proxy(
+    hass: HomeAssistant,
+) -> None:
+    """A disconnected proxy stays unavailable until a backing entity is connected."""
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=DOMAIN)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+
+    entities = er.async_get(hass)
+    first = entities.async_get_or_create("switch", "test", "first")
+    second = entities.async_get_or_create("switch", "test", "second")
+    hass.states.async_set(first.entity_id, "on")
+    hass.states.async_set(second.entity_id, "off")
+
+    await _configure(hass, entry.entry_id, [("init", {CONF_ACTION: ACTION_CREATE})])
+    (device,) = entry.runtime_data.logical_devices
+    select_device = [
+        ("init", {CONF_ACTION: ACTION_MODIFY}),
+        ("select_device", {CONF_DEVICE_ID: device.id}),
+    ]
+    await _configure(
+        hass,
+        entry.entry_id,
+        [
+            *select_device,
+            ("device", {CONF_ACTION: ACTION_CREATE_PROXY}),
+            ("create_proxy", {CONF_BACKING_ENTITY_ID: first.entity_id}),
+        ],
+    )
+    (proxy,) = entry.runtime_data.proxies
+    proxy_entity_id = entities.async_get_entity_id("switch", DOMAIN, proxy.id)
+    assert proxy_entity_id is not None
+    assert _state(hass, proxy_entity_id) == "on"
+
+    select_proxy = [
+        *select_device,
+        ("device", {CONF_ACTION: ACTION_MODIFY_PROXY}),
+        ("select_proxy", {CONF_PROXY_ID: proxy.id}),
+    ]
+    await _configure(
+        hass,
+        entry.entry_id,
+        [*select_proxy, ("proxy", {CONF_ACTION: ACTION_UNBIND_PROXY})],
+    )
+    assert not entry.runtime_data.get_proxy(proxy.id).bound
+    assert _state(hass, proxy_entity_id) == STATE_UNAVAILABLE
+
+    hass.states.async_set(first.entity_id, "off")
+    await hass.async_block_till_done()
+    assert _state(hass, proxy_entity_id) == STATE_UNAVAILABLE
+
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert _state(hass, proxy_entity_id) == STATE_UNAVAILABLE
+
+    options = hass.config_entries.options
+    result = await options.async_init(entry.entry_id)
+    for step_id, inputs in select_proxy:
+        assert result["step_id"] == step_id
+        result = await options.async_configure(result["flow_id"], inputs)
+    assert result["step_id"] == "proxy"
+    data_schema = result["data_schema"]
+    assert data_schema is not None
+    action_selector = next(iter(data_schema.schema.values()))
+    assert action_selector.config["options"] == [
+        {"value": "rebind_proxy", "label": "Connect backing entity"},
+        {"value": "delete_proxy", "label": "Delete Proxied Entity"},
+    ]
+    result = await options.async_configure(
+        result["flow_id"], {CONF_ACTION: ACTION_REBIND_PROXY}
+    )
+    assert result["step_id"] == "rebind_proxy_source"
+    result = await options.async_configure(
+        result["flow_id"], {CONF_BACKING_ENTITY_ID: second.entity_id}
+    )
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+
+    reconnected = entry.runtime_data.get_proxy(proxy.id)
+    assert reconnected.bound
+    assert reconnected.backing_entity_registry_id == second.id
+    assert entities.async_get_entity_id("switch", DOMAIN, proxy.id) == proxy_entity_id
+    assert _state(hass, proxy_entity_id) == "off"
+    hass.states.async_set(second.entity_id, "on")
+    await hass.async_block_till_done()
+    assert _state(hass, proxy_entity_id) == "on"

@@ -208,20 +208,32 @@ class LogicalDeviceManager:
         backing_entity_id: str,
         backing_entity_registry_id: str | None,
     ) -> ProxyDefinition:
-        """Change a proxy source while preserving the proxy identity."""
+        """Change or connect a proxy source while preserving the proxy identity."""
         current = self.get_proxy(proxy_id)
-        updated = ProxyDefinition.from_dict(
+        return await self._async_replace_proxy(
             replace(
                 current,
                 backing_entity_id=backing_entity_id,
                 backing_entity_registry_id=backing_entity_registry_id,
-            ).as_dict()
+                bound=True,
+            )
         )
+
+    async def async_unbind_proxy(self, proxy_id: str) -> ProxyDefinition:
+        """Disconnect a proxy from its backing entity, keeping its identity."""
+        current = self.get_proxy(proxy_id)
+        if not current.bound:
+            return current
+        return await self._async_replace_proxy(replace(current, bound=False))
+
+    async def _async_replace_proxy(self, proxy: ProxyDefinition) -> ProxyDefinition:
+        """Validate, store, and persist a changed proxy definition."""
+        updated = ProxyDefinition.from_dict(proxy.as_dict())
         self._data = replace(
             self._data,
             proxies=tuple(
-                updated if proxy.id == proxy_id else proxy
-                for proxy in self._data.proxies
+                updated if item.id == updated.id else item
+                for item in self._data.proxies
             ),
         )
         await self._async_save()

@@ -19,6 +19,7 @@ ACTION_EDIT_DEVICE_DETAILS: Final = "edit_device_details"
 ACTION_MODIFY: Final = "modify"
 ACTION_MODIFY_PROXY: Final = "modify_proxy"
 ACTION_REBIND_PROXY: Final = "rebind_proxy"
+ACTION_UNBIND_PROXY: Final = "unbind_proxy"
 
 CONF_HARDWARE_VERSION: Final = "hardware_version"
 CONF_MANUFACTURER: Final = "manufacturer"

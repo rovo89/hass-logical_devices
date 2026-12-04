@@ -94,16 +94,20 @@ def _proxy_diagnostics(
     )
     backing_registry_entry = (
         entity_registry.async_get(proxy.backing_entity_registry_id)
-        if proxy.backing_entity_registry_id is not None
+        if proxy.bound and proxy.backing_entity_registry_id is not None
         else None
     )
     resolved_backing_entity_id = (
-        backing_registry_entry.entity_id
-        if backing_registry_entry is not None
+        None
+        if not proxy.bound
         else (
-            proxy.backing_entity_id
-            if proxy.backing_entity_registry_id is None
-            else None
+            backing_registry_entry.entity_id
+            if backing_registry_entry is not None
+            else (
+                proxy.backing_entity_id
+                if proxy.backing_entity_registry_id is None
+                else None
+            )
         )
     )
     backing_state = (
@@ -118,12 +122,18 @@ def _proxy_diagnostics(
         warnings.append("missing_logical_device")
     if proxy_entity_id is None:
         warnings.append("missing_proxy_registry_entry")
-    if proxy.backing_entity_registry_id is not None and backing_registry_entry is None:
-        warnings.append("missing_backing_registry_entry")
-    if resolved_backing_entity_id is None or backing_state is None:
-        warnings.append("missing_backing_entity")
-    elif backing_state.state == STATE_UNAVAILABLE:
-        warnings.append("backing_unavailable")
+    # An unbound proxy deliberately has no backing entity; its stored reference
+    # only names it, so a missing or unavailable source is not a fault.
+    if proxy.bound:
+        if (
+            proxy.backing_entity_registry_id is not None
+            and backing_registry_entry is None
+        ):
+            warnings.append("missing_backing_registry_entry")
+        if resolved_backing_entity_id is None or backing_state is None:
+            warnings.append("missing_backing_entity")
+        elif backing_state.state == STATE_UNAVAILABLE:
+            warnings.append("backing_unavailable")
     if (resolved_backing_entity_id or proxy.backing_entity_id).partition(".")[
         0
     ] != proxy.platform:
@@ -136,13 +146,14 @@ def _proxy_diagnostics(
         "logical_device_id": aliases.alias(proxy.logical_device_id),
         "logical_device_exists": proxy.logical_device_id in context.logical_device_ids,
         "proxy_registry_entry_exists": proxy_entity_id is not None,
+        "bound": proxy.bound,
         "proxy_entity_id": (
             aliases.alias(proxy_entity_id) if proxy_entity_id is not None else None
         ),
         "backing_registry_id_stored": proxy.backing_entity_registry_id is not None,
         "backing_registry_entry_exists": (
             backing_registry_entry is not None
-            if proxy.backing_entity_registry_id is not None
+            if proxy.bound and proxy.backing_entity_registry_id is not None
             else None
         ),
         "resolved_backing_entity_id": (

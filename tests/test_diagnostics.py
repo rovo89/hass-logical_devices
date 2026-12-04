@@ -260,3 +260,35 @@ async def test_entity_id_only_unavailable_backing_is_reported(tmp_path: Path) ->
     assert proxy_diagnostics["backing_entity_exists"]
     assert not proxy_diagnostics["backing_available"]
     assert proxy_diagnostics["warnings"] == ["backing_unavailable"]
+
+
+async def test_unbound_proxy_reports_no_backing_faults(tmp_path: Path) -> None:
+    """A deliberately disconnected proxy is reported as unbound, not broken."""
+    hass = _hass(tmp_path)
+    device = LogicalDevice("private-device-id")
+    proxy = ProxyDefinition(
+        id="private-proxy-id",
+        logical_device_id=device.id,
+        platform="switch",
+        backing_entity_id="switch.private_relay",
+        backing_entity_registry_id="private-backing-registry-id",
+        bound=False,
+    )
+    registry = FakeEntityRegistry(
+        proxy_entity_ids={
+            ("switch", "logical_devices", proxy.id): "switch.private_proxy"
+        },
+    )
+
+    with patch.object(er, "async_get", return_value=registry):
+        diagnostics = await async_get_config_entry_diagnostics(
+            hass,
+            _entry((device,), (proxy,)),
+        )
+
+    proxy_diagnostics = diagnostics["proxies"][0]
+    assert proxy_diagnostics["bound"] is False
+    assert proxy_diagnostics["resolved_backing_entity_id"] is None
+    assert proxy_diagnostics["backing_registry_entry_exists"] is None
+    assert proxy_diagnostics["warnings"] == []
+    assert "private" not in json.dumps(diagnostics)

@@ -39,7 +39,9 @@ physical, software-defined, or virtual.
 
 1. A logical device contains only proxy entities, never backing devices.
 2. Each proxy belongs to exactly one logical device.
-3. Each proxy references exactly one backing entity in the MVP.
+3. Each proxy references at most one backing entity in the MVP. A disconnected
+   (unbound) proxy keeps its last reference only for its initial name; it neither
+   resolves nor subscribes to it.
 4. A logical device may contain proxies sourced from multiple backing devices.
 5. Entities from one backing device may feed multiple logical devices.
 6. Multiple proxies may reference the same backing entity.
@@ -105,8 +107,8 @@ Out of scope for the MVP:
 ## Proxy Behavior
 
 - Use event-driven state tracking rather than polling.
-- A proxy is unavailable when its backing entity is unavailable or missing. Never
-  present a stale measurement as valid.
+- A proxy is unavailable when it is disconnected or when its backing entity is
+  unavailable or missing. Never present a stale measurement as valid.
 - Sensors mirror native value, native unit, device class, enum options, state class,
   effective display precision, availability, and only attributes appropriate for a
   sensor.
@@ -139,6 +141,8 @@ Out of scope for the MVP:
   reload of the singleton config entry. Unload removes old subscriptions and setup
   subscribes to the new backing entity and refreshes its state and capabilities
   while preserving proxy identity.
+- The Configure disconnect action marks the proxy unbound and schedules the same
+  reload. For an unbound proxy, the rebind flow acts as "Connect backing entity".
 - Listen for entity-registry updates so ordinary backing entity renames continue to
   resolve through registry identity.
 
@@ -204,6 +208,9 @@ Implemented:
   The backing entity must have a registry entry or a current state.
 - Native identity-preserving proxy source-rebinding flow with the same source
   validation, a same-domain requirement, and a scheduled config-entry reload
+- Native identity-preserving proxy disconnect action; unbound proxies are
+  unavailable, keep their registry identity, and connect again through the
+  rebind flow
 - Native proxy-deletion options flow with persistent, entity-registry, and runtime
   cleanup that preserves backing entities and parent logical devices
 - Radio-based initial Configure form that separates Logical Device creation from

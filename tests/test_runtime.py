@@ -24,6 +24,7 @@ from custom_components.logical_devices.models import (
     IntegrationData,
     LogicalDevice,
     ProxyDefinition,
+    StoredValue,
 )
 
 CONFIG_ENTRY_ID = "runtime-test-entry"
@@ -116,7 +117,7 @@ async def test_sensor_proxy_survives_real_config_entry_reload(
             ),
         ),
     )
-    store = Store[dict[str, list[dict[str, str | None]]]](
+    store = Store[dict[str, list[dict[str, StoredValue]]]](
         hass,
         STORAGE_VERSION,
         f"{DOMAIN}.{CONFIG_ENTRY_ID}",
@@ -211,7 +212,7 @@ async def test_binary_sensor_proxy_survives_real_config_entry_reload(
             ),
         ),
     )
-    store = Store[dict[str, list[dict[str, str | None]]]](
+    store = Store[dict[str, list[dict[str, StoredValue]]]](
         hass,
         STORAGE_VERSION,
         f"{DOMAIN}.{CONFIG_ENTRY_ID}",
@@ -320,7 +321,7 @@ async def test_number_proxy_survives_real_config_entry_reload(
             ),
         ),
     )
-    store = Store[dict[str, list[dict[str, str | None]]]](
+    store = Store[dict[str, list[dict[str, StoredValue]]]](
         hass,
         STORAGE_VERSION,
         f"{DOMAIN}.{CONFIG_ENTRY_ID}",
@@ -416,7 +417,7 @@ async def test_switch_proxy_survives_real_config_entry_reload(
             ),
         ),
     )
-    store = Store[dict[str, list[dict[str, str | None]]]](
+    store = Store[dict[str, list[dict[str, StoredValue]]]](
         hass,
         STORAGE_VERSION,
         f"{DOMAIN}.{CONFIG_ENTRY_ID}",
@@ -523,7 +524,7 @@ async def test_enum_sensor_proxy_publishes_backing_options(
             ),
         ),
     )
-    store = Store[dict[str, list[dict[str, str | None]]]](
+    store = Store[dict[str, list[dict[str, StoredValue]]]](
         hass,
         STORAGE_VERSION,
         f"{DOMAIN}.{CONFIG_ENTRY_ID}",

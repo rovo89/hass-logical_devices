@@ -31,6 +31,9 @@ SUPPORTED_PROXY_PLATFORMS: frozenset[str] = frozenset(
 )
 
 
+type StoredValue = str | int | bool | None
+
+
 class InvalidStoredDataError(ValueError):
     """Raised when persisted integration data is malformed."""
 
@@ -41,7 +44,7 @@ class LogicalDevice:
 
     id: str
 
-    def as_dict(self) -> dict[str, str | None]:
+    def as_dict(self) -> dict[str, StoredValue]:
         """Return a JSON-serializable representation."""
         return {"id": self.id}
 
@@ -59,15 +62,20 @@ class LogicalDevice:
 
 @dataclass(frozen=True, slots=True)
 class ProxyDefinition:
-    """Persistent identity and backing reference for a proxy entity."""
+    """Persistent identity and backing reference for a proxy entity.
+
+    An unbound proxy keeps its last backing reference for its initial name only;
+    it neither resolves nor subscribes to it.
+    """
 
     id: str
     logical_device_id: str
     platform: ProxyPlatform
     backing_entity_id: str
     backing_entity_registry_id: str | None = None
+    bound: bool = True
 
-    def as_dict(self) -> dict[str, str | None]:
+    def as_dict(self) -> dict[str, StoredValue]:
         """Return a JSON-serializable representation."""
         return {
             "id": self.id,
@@ -75,6 +83,7 @@ class ProxyDefinition:
             "platform": self.platform,
             "backing_entity_id": self.backing_entity_id,
             "backing_entity_registry_id": self.backing_entity_registry_id,
+            "bound": self.bound,
         }
 
     @classmethod
@@ -106,12 +115,17 @@ class ProxyDefinition:
             raise InvalidStoredDataError(
                 "proxy backing_entity_registry_id must be a string or null"
             )
+        # Definitions stored before unbinding existed are bound.
+        bound = raw.get("bound", True)
+        if not isinstance(bound, bool):
+            raise InvalidStoredDataError("proxy bound must be a boolean")
         return cls(
             id=proxy_id,
             logical_device_id=logical_device_id,
             platform=platform,
             backing_entity_id=backing_entity_id,
             backing_entity_registry_id=backing_registry_id,
+            bound=bound,
         )
 
 
@@ -122,7 +136,7 @@ class IntegrationData:
     logical_devices: tuple[LogicalDevice, ...] = ()
     proxies: tuple[ProxyDefinition, ...] = ()
 
-    def as_dict(self) -> dict[str, list[dict[str, str | None]]]:
+    def as_dict(self) -> dict[str, list[dict[str, StoredValue]]]:
         """Return a JSON-serializable representation."""
         return {
             "logical_devices": [device.as_dict() for device in self.logical_devices],

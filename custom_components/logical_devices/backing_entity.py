@@ -1,6 +1,7 @@
 """Resolve and monitor backing entities for proxy entities."""
 
 from collections.abc import Callable
+from typing import TYPE_CHECKING, Self
 
 from homeassistant.core import (
     CALLBACK_TYPE,
@@ -16,6 +17,9 @@ from homeassistant.helpers.event import (
     async_track_state_change_event,
 )
 
+if TYPE_CHECKING:
+    from .models import ProxyDefinition
+
 type StateUpdateCallback = Callable[[State | None], None]
 
 
@@ -27,20 +31,47 @@ class BackingEntityResolver:
         hass: HomeAssistant,
         *,
         entity_registry_id: str | None,
-        fallback_entity_id: str,
+        fallback_entity_id: str | None,
         on_state_update: StateUpdateCallback,
     ) -> None:
-        """Initialize a backing entity resolver."""
+        """Initialize a backing entity resolver.
+
+        Without a registry ID and fallback entity ID, the resolver is unbound: it
+        subscribes to nothing and always reports a missing backing state.
+        """
         self._hass = hass
         self._entity_registry_id = entity_registry_id
         self._fallback_entity_id = fallback_entity_id
         self._on_state_update = on_state_update
         self._current_entity_id: str | None = None
         self._current_state: State | None = None
-        self._registry_watch_entity_id = fallback_entity_id
+        self._registry_watch_entity_id: str | None = fallback_entity_id
         self._remove_state_listener: CALLBACK_TYPE | None = None
         self._remove_registry_listener: CALLBACK_TYPE | None = None
         self._started = False
+
+    @classmethod
+    def for_proxy(
+        cls,
+        hass: HomeAssistant,
+        definition: ProxyDefinition,
+        *,
+        on_state_update: StateUpdateCallback,
+    ) -> Self:
+        """Create a resolver for a proxy's current binding, unbound if disconnected."""
+        if not definition.bound:
+            return cls(
+                hass,
+                entity_registry_id=None,
+                fallback_entity_id=None,
+                on_state_update=on_state_update,
+            )
+        return cls(
+            hass,
+            entity_registry_id=definition.backing_entity_registry_id,
+            fallback_entity_id=definition.backing_entity_id,
+            on_state_update=on_state_update,
+        )
 
     @property
     def current_entity_id(self) -> str | None:
@@ -65,7 +96,7 @@ class BackingEntityResolver:
         self,
         *,
         entity_registry_id: str | None,
-        fallback_entity_id: str,
+        fallback_entity_id: str | None,
     ) -> None:
         """Replace the backing reference and subscriptions."""
         self._entity_registry_id = entity_registry_id
@@ -98,11 +129,12 @@ class BackingEntityResolver:
                 self._async_state_changed,
             )
 
-        self._remove_registry_listener = async_track_entity_registry_updated_event(
-            self._hass,
-            self._registry_watch_entity_id,
-            self._async_registry_updated,
-        )
+        if self._registry_watch_entity_id is not None:
+            self._remove_registry_listener = async_track_entity_registry_updated_event(
+                self._hass,
+                self._registry_watch_entity_id,
+                self._async_registry_updated,
+            )
         self._set_current_state(
             self._hass.states.get(resolved_entity_id)
             if resolved_entity_id is not None

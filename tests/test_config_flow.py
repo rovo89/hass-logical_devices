@@ -532,6 +532,7 @@ async def test_rebind_proxy_uses_two_steps_and_persists_registry_identity(
     action_selector = next(iter(modify_proxy["data_schema"].schema.values()))
     assert action_selector.config["options"] == [
         {"value": "rebind_proxy", "label": "Change backing entity"},
+        {"value": "unbind_proxy", "label": "Disconnect backing entity"},
         {"value": "delete_proxy", "label": "Delete Proxied Entity"},
     ]
     assert action_selector.config["mode"] == "list"

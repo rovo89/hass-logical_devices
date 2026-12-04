@@ -8,6 +8,7 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.logical_devices.backing_entity import BackingEntityResolver
+from custom_components.logical_devices.models import ProxyDefinition
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -171,3 +172,59 @@ async def test_stop_is_idempotent_and_removes_listeners(tmp_path: Path) -> None:
     assert resolver.current_entity_id is None
     assert resolver.current_state is None
     assert len(updates) == update_count
+
+
+def _proxy_definition(*, bound: bool) -> ProxyDefinition:
+    """Create a sensor proxy definition referencing sensor.source."""
+    return ProxyDefinition(
+        id="proxy",
+        logical_device_id="device",
+        platform="sensor",
+        backing_entity_id="sensor.source",
+        bound=bound,
+    )
+
+
+async def test_proxy_resolver_uses_the_stored_binding(tmp_path: Path) -> None:
+    """A bound proxy resolves and follows its stored backing entity."""
+    hass = _hass(tmp_path)
+    updates: list[State | None] = []
+    hass.states.async_set("sensor.source", "1")
+    resolver = BackingEntityResolver.for_proxy(
+        hass,
+        _proxy_definition(bound=True),
+        on_state_update=updates.append,
+    )
+
+    resolver.async_start()
+    hass.states.async_set("sensor.source", "2")
+    await hass.async_block_till_done()
+
+    assert resolver.current_entity_id == "sensor.source"
+    assert [state.state if state is not None else None for state in updates] == [
+        "1",
+        "2",
+    ]
+    resolver.async_stop()
+
+
+async def test_unbound_proxy_resolver_ignores_its_last_source(tmp_path: Path) -> None:
+    """A disconnected proxy resolves nothing and never subscribes."""
+    hass = _hass(tmp_path)
+    updates: list[State | None] = []
+    hass.states.async_set("sensor.source", "1")
+    resolver = BackingEntityResolver.for_proxy(
+        hass,
+        _proxy_definition(bound=False),
+        on_state_update=updates.append,
+    )
+
+    resolver.async_start()
+    hass.states.async_set("sensor.source", "2")
+    await hass.async_block_till_done()
+
+    assert resolver.current_entity_id is None
+    assert resolver.current_state is None
+    assert updates == [None]
+    resolver.async_stop()
+    resolver.async_stop()

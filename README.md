@@ -180,8 +180,8 @@ The MVP provides:
   editing for names and areas
 - UI-based logical-device detail editing for manufacturer, model, model ID, hardware
   version, software version, and serial number
-- UI-based proxy creation, source rebinding, and deletion, with native Home Assistant
-  entity editing for names
+- UI-based proxy creation, source rebinding, disconnecting, and deletion, with
+  native Home Assistant entity editing for names
 - Proxy initial names derived from the backing entity name, with a backing device
   name prefix when available. The entity registry owns proxy names.
 - Radio-based initial Configure form that separates Logical Device creation from
@@ -271,6 +271,8 @@ Implemented:
   identity capture, proxy-to-proxy rejection, and a scheduled config-entry reload
 - Native identity-preserving proxy source-rebinding flow limited to the same domain,
   registry identity capture, source validation, and a scheduled config-entry reload
+- Native proxy disconnect action. An unbound proxy is unavailable, keeps its
+  identity and history, and connects again through the rebinding flow
 - Native proxy-deletion confirmation form with persistent and entity-registry
   cleanup and a scheduled config-entry reload. The backing entity and parent
   Logical Device are preserved.
@@ -346,7 +348,8 @@ integration exposes live sensor, binary-sensor, number, switch, climate, select,
 button, fan, light, and cover proxies. New Logical Devices start with the name
 **Logical Device** and no area. When creating or rebinding a Proxy Entity, the
 backing entity must have a registry entry or a current state. Rebinding keeps the
-proxy in the same domain.
+proxy in the same domain. **Disconnect backing entity** leaves a proxy unbound and
+unavailable without deleting it; **Connect backing entity** binds it again.
 
 ## Development
 

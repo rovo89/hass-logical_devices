@@ -529,6 +529,7 @@ async def test_rebind_proxy_changes_only_backing_reference(tmp_path: Path) -> No
 
     assert rebound.backing_entity_id == "sensor.new_source"
     assert rebound.backing_entity_registry_id == "new-registry-id"
+    assert rebound.bound is True
     assert rebound.id == original.id
     assert rebound.logical_device_id == original.logical_device_id
     assert rebound.platform == original.platform
@@ -637,3 +638,49 @@ async def test_delete_proxy_without_registry_entry_still_reloads(
     assert manager.proxies == ()
     assert entity_registry.removed == []
     schedule_reload.assert_called_once_with("config-entry-id")
+
+
+async def test_unbind_and_reconnect_preserve_identity(tmp_path: Path) -> None:
+    """Disconnecting and reconnecting keep the proxy identity."""
+    hass = _hass(tmp_path)
+    manager = LogicalDeviceManager(hass, "config-entry-id")
+    logical_device = LogicalDevice("device-id")
+    original = _proxy("proxy-id", logical_device.id, "switch")
+    store = FakeStore()
+    object.__setattr__(
+        manager,
+        "_data",
+        IntegrationData(
+            logical_devices=(logical_device,),
+            proxies=(original,),
+        ),
+    )
+    object.__setattr__(manager, "_store", store)
+
+    unbound = await manager.async_unbind_proxy(original.id)
+
+    assert unbound.bound is False
+    assert unbound.backing_entity_id == original.backing_entity_id
+    assert unbound.id == original.id
+    assert manager.proxies == (unbound,)
+    assert (
+        store.saved[-1]
+        == IntegrationData(
+            logical_devices=(logical_device,),
+            proxies=(unbound,),
+        ).as_dict()
+    )
+
+    saves = len(store.saved)
+    assert await manager.async_unbind_proxy(original.id) == unbound
+    assert len(store.saved) == saves
+
+    reconnected = await manager.async_rebind_proxy(
+        original.id,
+        backing_entity_id=original.backing_entity_id,
+        backing_entity_registry_id=None,
+    )
+
+    assert reconnected.bound is True
+    assert reconnected.id == original.id
+    assert manager.proxies == (reconnected,)

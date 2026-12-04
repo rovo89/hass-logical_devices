@@ -70,10 +70,9 @@ class LogicalDeviceCover(CoverEntity):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, definition.logical_device_id)}
         )
-        self._resolver = BackingEntityResolver(
+        self._resolver = BackingEntityResolver.for_proxy(
             hass,
-            entity_registry_id=definition.backing_entity_registry_id,
-            fallback_entity_id=definition.backing_entity_id,
+            definition,
             on_state_update=self._async_backing_state_updated,
         )
 

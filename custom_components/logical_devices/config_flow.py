@@ -17,6 +17,7 @@ from .const import (
     ACTION_MODIFY,
     ACTION_MODIFY_PROXY,
     ACTION_REBIND_PROXY,
+    ACTION_UNBIND_PROXY,
     CONF_ACTION,
     CONF_BACKING_ENTITY_ID,
     CONF_DEVICE_ID,
@@ -374,12 +375,23 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
         """Choose how to modify the selected proxy entity."""
         if self._selected_proxy_id is None:
             return await self.async_step_select_proxy()
+        proxy = self.config_entry.runtime_data.get_proxy(self._selected_proxy_id)
+        actions = {
+            ACTION_REBIND_PROXY: (
+                "Change backing entity" if proxy.bound else "Connect backing entity"
+            ),
+        }
+        if proxy.bound:
+            actions[ACTION_UNBIND_PROXY] = "Disconnect backing entity"
+        actions[ACTION_DELETE_PROXY] = "Delete Proxied Entity"
         if user_input is not None:
             step = {
                 ACTION_REBIND_PROXY: self.async_step_rebind_proxy,
+                ACTION_UNBIND_PROXY: self.async_step_unbind_proxy,
                 ACTION_DELETE_PROXY: self.async_step_delete_proxy,
             }.get(user_input[CONF_ACTION])
-            if step is None:  # The selector constrains this value.
+            if step is None or user_input[CONF_ACTION] not in actions:
+                # The selector constrains this value.
                 raise ValueError(user_input[CONF_ACTION])
             return await step()
         return self.async_show_form(
@@ -389,14 +401,8 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
                     probatio.Required(CONF_ACTION): selector.SelectSelector(
                         selector.SelectSelectorConfig(
                             options=[
-                                selector.SelectOptionDict(
-                                    value=ACTION_REBIND_PROXY,
-                                    label="Change backing entity",
-                                ),
-                                selector.SelectOptionDict(
-                                    value=ACTION_DELETE_PROXY,
-                                    label="Delete Proxied Entity",
-                                ),
+                                selector.SelectOptionDict(value=value, label=label)
+                                for value, label in actions.items()
                             ],
                             mode=selector.SelectSelectorMode.LIST,
                         )
@@ -404,6 +410,20 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
                 }
             ),
         )
+
+    async def async_step_unbind_proxy(
+        self, _user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Disconnect the selected proxy from its backing entity."""
+        if self._selected_proxy_id is None:
+            return await self.async_step_select_proxy()
+        manager = self.config_entry.runtime_data
+        proxy = manager.get_proxy(self._selected_proxy_id)
+        if proxy.logical_device_id != self._logical_device_id:
+            raise ValueError(proxy.id)
+        await manager.async_unbind_proxy(proxy.id)
+        self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
+        return self.async_create_entry(data={})
 
     async def async_step_rebind_proxy_source(
         self, user_input: dict[str, Any] | None = None
