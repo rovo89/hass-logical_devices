@@ -283,6 +283,21 @@ export const rolesUsingDevice = (
   roles.filter((role) => sourceDeviceIds(role).includes(deviceId));
 
 /**
+ * Disconnected roles that were connected to the device before. A role that
+ * has the device only as its template ("Vorlage") never used it.
+ */
+export const rolesLastUsingDevice = (
+  roles: LogicalDeviceInfo[],
+  deviceId: string,
+): LogicalDeviceInfo[] =>
+  roles.filter(
+    (role) =>
+      boundProxies(role).length === 0 &&
+      lastKind(role) === "last" &&
+      lastDeviceId(role) === deviceId,
+  );
+
+/**
  * An entity's name without its device name prefix, as Home Assistant's device
  * page shows it. `main` marks an entity whose name is just the device name
  * (nothing left after stripping the prefix); `name` is then the full friendly

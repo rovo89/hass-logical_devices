@@ -90,6 +90,7 @@ export const de: Record<string, string> = {
   "connect.title": "{name} verbinden",
   "connect.title_from_source": "Mit {device} verbinden",
   "connect.logical_device": "Logisches Gerät",
+  "connect.role_connected_to": "{name} (verbunden mit {device})",
   "connect.currently": "Derzeit verbunden mit {device}",
   "connect.currently_not": "Derzeit nicht verbunden · zuletzt {device}",
   "connect.currently_not_plain": "Derzeit nicht verbunden",
@@ -113,8 +114,11 @@ export const de: Record<string, string> = {
   "disconnect_all.title": "Alle logischen Geräte trennen?",
   "disconnect_all.body":
     "{count} verbundene logische Geräte werden von ihren Quellgeräten getrennt: {names}. Die Entitäten bleiben erhalten.",
+  "disconnect_all.body_one":
+    "1 verbundenes logisches Gerät wird von seinem Quellgerät getrennt: {names}. Die Entitäten bleiben erhalten.",
   "disconnect_all.progress": "{done} von {total} …",
   "disconnect_all.done": "{count} logische Geräte getrennt",
+  "disconnect_all.done_one": "1 logisches Gerät getrennt",
   "disconnect_all.partial": "{done} von {total} getrennt – {error}",
   "add_entity.title": "Entität hinzufügen",
   "add_entity.source": "Quelle",

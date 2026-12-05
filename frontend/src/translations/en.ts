@@ -90,6 +90,7 @@ export const en: Record<string, string> = {
   "connect.title": "Connect {name}",
   "connect.title_from_source": "Connect to {device}",
   "connect.logical_device": "Logical device",
+  "connect.role_connected_to": "{name} (connected to {device})",
   "connect.currently": "Currently connected to {device}",
   "connect.currently_not": "Currently not connected · last {device}",
   "connect.currently_not_plain": "Currently not connected",
@@ -112,8 +113,11 @@ export const en: Record<string, string> = {
   "disconnect_all.title": "Disconnect all logical devices?",
   "disconnect_all.body":
     "{count} connected logical devices will be disconnected from their source devices: {names}. The entities are kept.",
+  "disconnect_all.body_one":
+    "1 connected logical device will be disconnected from its source device: {names}. The entities are kept.",
   "disconnect_all.progress": "{done} of {total} …",
   "disconnect_all.done": "{count} logical devices disconnected",
+  "disconnect_all.done_one": "1 logical device disconnected",
   "disconnect_all.partial": "{done} of {total} disconnected – {error}",
   "add_entity.title": "Add entity",
   "add_entity.source": "Source",

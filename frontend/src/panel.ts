@@ -76,11 +76,14 @@ import {
 import "./views/ld-device-list";
 import type { RoleActionDetail } from "./views/ld-device-list";
 import "./views/ld-source-list";
+import type { SourceActionDetail } from "./views/ld-source-list";
 
 const PANEL_PATH = "/logical-devices";
 const REFETCH_DEBOUNCE_MS = 150;
 const PENDING_TIMEOUT_MS = 5000;
 const RENAME_JOB_TIMEOUT_MS = 30000;
+/** How long "Alle trennen" waits for the reload after one device before it goes on. */
+const RELOAD_WAIT_MS = 5000;
 
 type View =
   | { kind: "list" }
@@ -90,7 +93,7 @@ type View =
 type DialogSpec =
   | { kind: "create" }
   | { kind: "edit"; deviceId: string }
-  | { kind: "connect"; roleId: string; deviceId?: string }
+  | { kind: "connect"; roleId?: string; deviceId?: string }
   | { kind: "entity-source"; roleId: string; proxyId: string }
   | { kind: "add-entity"; roleId: string }
   | { kind: "confirm"; params: ConfirmParams };
@@ -146,6 +149,9 @@ export class LogicalDevicesPanel extends LitElement {
   private _renameJobs: RenameJob[] = [];
 
   private _renaming = false;
+
+  /** Callbacks for the next "updated" event, see `_nextUpdate`. */
+  private _updateWaiters = new Set<() => void>();
 
   private _navigatedWithin = false;
 
@@ -232,8 +238,27 @@ export class LogicalDevicesPanel extends LitElement {
       next[id] = { ...mark, updates: mark.updates + 1 };
     }
     this._pending = next;
+    for (const waiter of [...this._updateWaiters]) {
+      waiter();
+    }
     this._scheduleRefetch();
   };
+
+  /**
+   * Resolves with the next "updated" event, or after `timeoutMs`. Called right
+   * after a command's result, the event is the one that follows the reload.
+   */
+  private _nextUpdate(timeoutMs = RELOAD_WAIT_MS): Promise<void> {
+    return new Promise((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        this._updateWaiters.delete(done);
+        resolve();
+      };
+      const timer = setTimeout(done, timeoutMs);
+      this._updateWaiters.add(done);
+    });
+  }
 
   private _scheduleRefetch() {
     if (this._refetchTimer) {
@@ -597,6 +622,7 @@ export class LogicalDevicesPanel extends LitElement {
           .entryId=${this._list.entry_id}
           .localize=${t}
           @ld-action=${this._handleAction}
+          @ld-source-action=${this._handleSourceAction}
         ></ld-source-list>`;
       case "details":
         if (!detailsRole) {
@@ -856,6 +882,16 @@ export class LogicalDevicesPanel extends LitElement {
     }
   };
 
+  private _handleSourceAction = (ev: CustomEvent<SourceActionDetail>) => {
+    const detail = ev.detail;
+    if (detail.action === "create") {
+      this._dialog = { kind: "create" };
+    } else {
+      // The logical device is chosen in the dialog.
+      this._dialog = { kind: "connect", deviceId: detail.deviceId };
+    }
+  };
+
   private _handleEntityAction = (ev: CustomEvent<EntityActionDetail>) => {
     const { action, roleId, proxyId } = ev.detail;
     const role = this._list?.logical_devices.find((item) => item.id === roleId);
@@ -954,37 +990,62 @@ export class LogicalDevicesPanel extends LitElement {
     if (!connected.length) {
       return;
     }
+    const names = connected.map((role) => roleName(this.hass, role, t)).join(", ");
     this._dialog = {
       kind: "confirm",
       params: {
         title: t("disconnect_all.title"),
-        body: t("disconnect_all.body", {
-          count: connected.length,
-          names: connected.map((role) => roleName(this.hass, role, t)).join(", "),
-        }),
+        body:
+          connected.length === 1
+            ? t("disconnect_all.body_one", { names })
+            : t("disconnect_all.body", { count: connected.length, names }),
         actionLabel: t("action.disconnect_all"),
-        action: async () => {
-          let done = 0;
-          try {
-            for (const role of connected) {
-              await unbindDevice(this.hass, role.id);
-              this._markPending(role.id);
-              done++;
-            }
-            showToast(this, t("disconnect_all.done", { count: done }));
-          } catch (error) {
-            showToast(
-              this,
-              t("disconnect_all.partial", {
-                done,
-                total: connected.length,
-                error: isWsError(error) ? error.message : String(error),
-              }),
-            );
-          }
-        },
+        action: (progress) => this._disconnectAll(connected, progress),
       },
     };
+  }
+
+  /**
+   * Disconnects the roles one after the other. Each unbind schedules a reload
+   * of the config entry, during which the commands answer not_found: the next
+   * one waits for the update that ends it. The first error stops the run; what
+   * was disconnected until then stays so.
+   */
+  private async _disconnectAll(
+    roles: LogicalDeviceInfo[],
+    progress: (text: string) => void,
+  ) {
+    const t = this._localize;
+    let done = 0;
+    try {
+      for (const role of roles) {
+        progress(
+          t("disconnect_all.progress", { done: done + 1, total: roles.length }),
+        );
+        await unbindDevice(this.hass, role.id);
+        this._markPending(role.id);
+        done++;
+        if (done < roles.length) {
+          await this._nextUpdate();
+        }
+      }
+      showToast(
+        this,
+        done === 1
+          ? t("disconnect_all.done_one")
+          : t("disconnect_all.done", { count: done }),
+      );
+    } catch (error) {
+      showToast(
+        this,
+        t("disconnect_all.partial", {
+          done,
+          total: roles.length,
+          error: isWsError(error) ? error.message : String(error),
+        }),
+      );
+      this._scheduleRefetch();
+    }
   }
 
   private _confirmDelete(role: LogicalDeviceInfo) {

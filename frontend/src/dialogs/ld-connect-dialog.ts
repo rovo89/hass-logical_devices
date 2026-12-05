@@ -1,6 +1,8 @@
 // Dialog "Verbinden": connect a logical device to a source device. Choosing a
 // device fetches bind_preview; the mapping (one select per proxy) is adjustable
-// and submitted as one device/bind batch.
+// and submitted as one device/bind batch. Opened from a source device (no
+// roleId, but an initialDeviceId), the device is fixed and a logical-device
+// picker comes first; choosing a logical device fetches the preview.
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { property, state } from "lit/decorators.js";
 import "../components/ld-dialog";
@@ -16,6 +18,7 @@ import {
 import { renderEntityIcon } from "../icons";
 import type { LocalizeFunc } from "../localize";
 import {
+  boundProxies,
   compareNames,
   deviceName,
   deviceOnline,
@@ -57,7 +60,8 @@ export class LdConnectDialog extends LitElement {
 
   @property() public entryId?: string;
 
-  @property() public roleId!: string;
+  /** The logical device to connect; unset when it is picked in the dialog. */
+  @property() public roleId?: string;
 
   /** The live list, so the dialog sees changes made underneath it. */
   @property({ attribute: false }) public roles: LogicalDeviceInfo[] = [];
@@ -66,6 +70,8 @@ export class LdConnectDialog extends LitElement {
   @property() public initialDeviceId?: string;
 
   @state() private _open = true;
+
+  @state() private _pickedRoleId?: string;
 
   @state() private _deviceId?: string;
 
@@ -87,8 +93,17 @@ export class LdConnectDialog extends LitElement {
 
   private _previewRequest = 0;
 
+  /** Opened from a source device: the logical device is chosen in the dialog. */
+  private get _picksRole(): boolean {
+    return this.roleId === undefined;
+  }
+
+  private get _activeRoleId(): string | undefined {
+    return this.roleId ?? this._pickedRoleId;
+  }
+
   private get _role(): LogicalDeviceInfo | undefined {
-    return this.roles.find((role) => role.id === this.roleId);
+    return this.roles.find((role) => role.id === this._activeRoleId);
   }
 
   protected firstUpdated() {
@@ -101,7 +116,12 @@ export class LdConnectDialog extends LitElement {
 
   protected willUpdate(changed: PropertyValues) {
     super.willUpdate(changed);
-    if (changed.has("roles") && this._role === undefined && this._open) {
+    if (
+      changed.has("roles") &&
+      this._activeRoleId !== undefined &&
+      this._role === undefined &&
+      this._open
+    ) {
       // The logical device vanished underneath the dialog.
       this._open = false;
     }
@@ -113,16 +133,20 @@ export class LdConnectDialog extends LitElement {
 
   protected render() {
     const role = this._role;
-    if (!role) {
+    const picksRole = this._picksRole;
+    if (!picksRole && !role) {
       return nothing;
     }
     const t = this.localize;
-    const name = roleName(this.hass, role, t);
     const title = this.initialDeviceId
       ? t("connect.title_from_source", {
           device: deviceName(this.hass, this.initialDeviceId, t("device.unknown")),
         })
-      : t("connect.title", { name });
+      : role
+        ? t("connect.title", { name: roleName(this.hass, role, t) })
+        : t("action.connect");
+    // From a source device the device cannot be changed: no suggestions, no picker.
+    const deviceFixed = picksRole && !!this.initialDeviceId;
     const ownDevice =
       !!this._deviceId &&
       isOwnDevice(this.hass.devices[this._deviceId], this.entryId);
@@ -142,16 +166,31 @@ export class LdConnectDialog extends LitElement {
       @closed=${() => fireInternal(this, "ld-dialog-closed")}
     >
       <div class="form">
-        <div class="secondary current">${this._currentLine(role)}</div>
-        ${this._renderSuggestions(role)}
-        ${this._renderDevicePicker()}
-        ${this._deviceId && !ownDevice
+        ${picksRole
+          ? html`${deviceFixed && this._deviceId && !ownDevice
+                ? html`<div class="secondary device-info top">
+                    ${this._deviceInfo(role)}
+                  </div>`
+                : nothing}
+              ${this._renderRolePicker()}
+              ${role
+                ? html`<div class="secondary current under">
+                    ${this._currentLine(role)}
+                  </div>`
+                : nothing}`
+          : nothing}
+        ${role && !picksRole
+          ? html`<div class="secondary current">${this._currentLine(role)}</div>`
+          : nothing}
+        ${role && !deviceFixed ? this._renderSuggestions(role) : nothing}
+        ${deviceFixed ? nothing : this._renderDevicePicker()}
+        ${!deviceFixed && this._deviceId && !ownDevice
           ? html`<div class="secondary device-info">${this._deviceInfo(role)}</div>`
           : nothing}
         ${ownDevice
           ? html`<div class="field-error">${t("connect.own_device")}</div>`
           : nothing}
-        ${this._deviceId && !ownDevice ? this._renderMapping(role) : nothing}
+        ${role && this._deviceId && !ownDevice ? this._renderMapping(role) : nothing}
         ${this._note ? html`<div class="note">${this._note}</div>` : nothing}
         ${this._error ? html`<div class="field-error">${this._error}</div>` : nothing}
       </div>
@@ -171,7 +210,7 @@ export class LdConnectDialog extends LitElement {
         loading: this._submitting,
         disabled: !canSubmit,
         class: "primary",
-        onClick: () => this._submit(role),
+        onClick: () => role && this._submit(role),
       })}
     </ld-dialog>`;
   }
@@ -295,10 +334,75 @@ export class LdConnectDialog extends LitElement {
     </label>`;
   }
 
-  private _deviceInfo(role: LogicalDeviceInfo): string {
+  /** Not-connected logical devices first, then the connected ones with their source. */
+  private _roleOptions(): { value: string; label: string }[] {
+    const t = this.localize;
+    const named = this.roles
+      .map((role) => ({ role, name: roleName(this.hass, role, t) }))
+      .sort((a, b) => compareNames(a.name, b.name));
+    const connected = (role: LogicalDeviceInfo) => boundProxies(role).length > 0;
+    return [
+      ...named
+        .filter(({ role }) => !connected(role))
+        .map(({ role, name }) => ({ value: role.id, label: name })),
+      ...named
+        .filter(({ role }) => connected(role))
+        .map(({ role, name }) => ({
+          value: role.id,
+          label: t("connect.role_connected_to", {
+            name,
+            device:
+              sourceDeviceIds(role)
+                .map((id) => deviceName(this.hass, id, t("device.unknown")))
+                .join(", ") || t("device.unknown"),
+          }),
+        })),
+    ];
+  }
+
+  private _renderRolePicker() {
+    const t = this.localize;
+    const options = this._roleOptions();
+    const pick = (value: string | undefined) => void this._selectRole(value);
+    if (isDefined("ha-select")) {
+      return html`<ha-select
+        class="role-picker"
+        .label=${t("connect.logical_device")}
+        .options=${options}
+        .value=${this._pickedRoleId}
+        .required=${true}
+        @selected=${(ev: CustomEvent<{ value: string }>) => {
+          ev.stopPropagation();
+          if (ev.detail.value !== undefined) {
+            pick(String(ev.detail.value));
+          }
+        }}
+      ></ha-select>`;
+    }
+    return html`<label class="field role-picker">
+      <span class="label">${t("connect.logical_device")} *</span>
+      <select
+        .value=${this._pickedRoleId ?? ""}
+        @change=${(ev: Event) =>
+          pick((ev.target as HTMLSelectElement).value || undefined)}
+      >
+        <option value="">—</option>
+        ${options.map(
+          (option) =>
+            html`<option
+              value=${option.value}
+              ?selected=${option.value === this._pickedRoleId}
+              >${option.label}</option
+            >`,
+        )}
+      </select>
+    </label>`;
+  }
+
+  private _deviceInfo(role: LogicalDeviceInfo | undefined): string {
     const t = this.localize;
     const id = this._deviceId!;
-    const users = rolesUsingDevice(this.roles, id).filter((r) => r.id !== role.id);
+    const users = rolesUsingDevice(this.roles, id).filter((r) => r.id !== role?.id);
     const usage = users.length
       ? t("connect.device_used_by", {
           names: users.map((r) => roleName(this.hass, r, t)).join(", "),
@@ -405,25 +509,56 @@ export class LdConnectDialog extends LitElement {
     </label>`;
   }
 
-  private async _selectDevice(deviceId: string | undefined) {
-    this._deviceId = deviceId;
+  private _resetPreview() {
+    // An answer still on its way belongs to the former choice and is dropped.
+    this._previewRequest++;
+    this._previewLoading = false;
     this._preview = undefined;
     this._previewError = undefined;
     this._error = undefined;
     this._note = undefined;
     this._selection = {};
-    if (!deviceId || isOwnDevice(this.hass.devices[deviceId], this.entryId)) {
+  }
+
+  private async _selectDevice(deviceId: string | undefined) {
+    this._deviceId = deviceId;
+    this._resetPreview();
+    if (
+      !deviceId ||
+      !this._role ||
+      isOwnDevice(this.hass.devices[deviceId], this.entryId)
+    ) {
       return;
     }
     await this._loadPreview(deviceId);
   }
 
+  /** Choosing the logical device (opened from a source device) loads the mapping. */
+  private async _selectRole(roleId: string | undefined) {
+    this._pickedRoleId = roleId;
+    const role = this._role;
+    this._generation = role ? this._sumGeneration(role) : 0;
+    this._resetPreview();
+    if (
+      !role ||
+      !this._deviceId ||
+      isOwnDevice(this.hass.devices[this._deviceId], this.entryId)
+    ) {
+      return;
+    }
+    await this._loadPreview(this._deviceId);
+  }
+
   private async _loadPreview(deviceId: string) {
     const t = this.localize;
+    const roleId = this._activeRoleId;
+    if (!roleId) {
+      return;
+    }
     const request = ++this._previewRequest;
     this._previewLoading = true;
     try {
-      const result = await previewBinding(this.hass, this.roleId, deviceId);
+      const result = await previewBinding(this.hass, roleId, deviceId);
       if (request !== this._previewRequest) {
         return;
       }
@@ -514,6 +649,16 @@ export class LdConnectDialog extends LitElement {
       }
       .current {
         margin-bottom: -8px;
+      }
+      /* Under the logical-device picker, tucked against the field. */
+      .current.under {
+        margin: -10px 0 0;
+        padding-left: 16px;
+      }
+      /* Under the title: the state of the fixed source device. */
+      .device-info.top {
+        margin: 0 0 -8px;
+        padding-left: 0;
       }
       .suggestions {
         display: flex;
