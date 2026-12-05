@@ -283,29 +283,65 @@ export const rolesUsingDevice = (
   roles.filter((role) => sourceDeviceIds(role).includes(deviceId));
 
 /**
- * The entity's name without its device name prefix, as Home Assistant's device
- * page shows it. Falls back to the full friendly name (the main entity of a
- * device is usually named after the device).
+ * An entity's name without its device name prefix, as Home Assistant's device
+ * page shows it. `main` marks an entity whose name is just the device name
+ * (nothing left after stripping the prefix); `name` is then the full friendly
+ * name.
  */
-export const entityShortName = (
+const resolveShortName = (
   hass: HomeAssistant,
   entityId: string,
   deviceId?: string | null,
-): string => {
+): { name: string; main: boolean } => {
   const entry = hass.entities[entityId];
   if (entry?.name) {
-    return entry.name;
+    return { name: entry.name, main: false };
   }
   const friendly =
     hass.states[entityId]?.attributes.friendly_name ?? humanize(entityId);
   const name = deviceName(hass, deviceId ?? entry?.device_id);
   if (name && friendly.toLowerCase().startsWith(name.toLowerCase())) {
     const stripped = friendly.slice(name.length).replace(/^[\s:·-]+/, "");
-    if (stripped) {
-      return stripped;
-    }
+    return stripped
+      ? { name: stripped, main: false }
+      : { name: friendly, main: true };
   }
-  return friendly;
+  return { name: friendly, main: false };
+};
+
+/**
+ * The entity's name without its device name prefix. Falls back to the full
+ * friendly name (the main entity of a device is usually named after the
+ * device).
+ */
+export const entityShortName = (
+  hass: HomeAssistant,
+  entityId: string,
+  deviceId?: string | null,
+): string => resolveShortName(hass, entityId, deviceId).name;
+
+/**
+ * The localized name of an entity domain ("Schalter"). Home Assistant loads the
+ * "title" translations lazily, so the entity component's name, which is always
+ * loaded, comes second; the capitalized domain is the last resort.
+ */
+export const domainTitle = (hass: HomeAssistant, domain: string): string =>
+  hass.localize(`component.${domain}.title`) ||
+  hass.localize(`component.${domain}.entity_component._.name`) ||
+  domain.charAt(0).toUpperCase() + domain.slice(1);
+
+/**
+ * The name of a source entity next to its device name ("Fake Plug 01 · …"):
+ * the short name, or the domain's name for the device's main entity, which
+ * would only repeat the device name.
+ */
+export const sourceEntityName = (
+  hass: HomeAssistant,
+  entityId: string,
+  deviceId?: string | null,
+): string => {
+  const { name, main } = resolveShortName(hass, entityId, deviceId);
+  return main ? domainTitle(hass, domainOf(entityId)) : name;
 };
 
 export const humanize = (entityId: string) =>

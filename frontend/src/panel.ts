@@ -9,6 +9,7 @@ import {
   mdiLinkVariantOff,
   mdiMenu,
   mdiOpenInNew,
+  mdiPencil,
   mdiPlus,
   mdiPuzzleOutline,
   mdiRefresh,
@@ -30,6 +31,7 @@ import type { ConfirmParams } from "./dialogs/ld-confirm-dialog";
 import "./dialogs/ld-connect-dialog";
 import "./dialogs/ld-create-dialog";
 import type { AutoNamePlan, CreatedDetail } from "./dialogs/ld-create-dialog";
+import "./dialogs/ld-edit-dialog";
 import {
   fireEvent,
   isDefined,
@@ -76,6 +78,7 @@ type View =
 
 type DialogSpec =
   | { kind: "create" }
+  | { kind: "edit"; deviceId: string }
   | { kind: "connect"; roleId: string; deviceId?: string }
   | { kind: "confirm"; params: ConfirmParams };
 
@@ -667,6 +670,14 @@ export class LogicalDevicesPanel extends LitElement {
           @refetch=${() => this._scheduleRefetch()}
           @ld-dialog-closed=${close}
         ></ld-create-dialog>`;
+      case "edit":
+        return html`<ld-edit-dialog
+          .hass=${this.hass}
+          .localize=${t}
+          .deviceId=${dialog.deviceId}
+          @refetch=${() => this._scheduleRefetch()}
+          @ld-dialog-closed=${close}
+        ></ld-edit-dialog>`;
       case "connect":
         return html`<ld-connect-dialog
           .hass=${this.hass}
@@ -701,6 +712,12 @@ export class LogicalDevicesPanel extends LitElement {
     const t = this._localize;
     if (view.kind === "details") {
       return [
+        {
+          id: "edit",
+          label: t("action.edit"),
+          iconPath: mdiPencil,
+          disabled: !detailsRole?.device_id,
+        },
         {
           id: "device-page",
           label: t("action.open_device_page"),
@@ -739,6 +756,11 @@ export class LogicalDevicesPanel extends LitElement {
       case "disconnect-all":
         this._confirmDisconnectAll();
         break;
+      case "edit":
+        if (detailsRole?.device_id) {
+          this._dialog = { kind: "edit", deviceId: detailsRole.device_id };
+        }
+        break;
       case "device-page":
         if (detailsRole?.device_id) {
           navigate(`/config/devices/device/${detailsRole.device_id}`);
@@ -763,6 +785,11 @@ export class LogicalDevicesPanel extends LitElement {
     switch (action) {
       case "details":
         this._goTo(`${PANEL_PATH}/device/${roleId}`);
+        break;
+      case "edit":
+        if (role.device_id) {
+          this._dialog = { kind: "edit", deviceId: role.device_id };
+        }
         break;
       case "connect":
       case "change-source-device":

@@ -31,6 +31,7 @@ import {
   orderedProxies,
   roleStatus,
   sourceDeviceIds,
+  sourceEntityName,
   stateOf,
   type RoleStatus,
 } from "../model";
@@ -185,7 +186,7 @@ export class LdDeviceDetails extends LitElement {
     const name = proxyDisplayName(this.hass, this.logicalDevice, proxy);
     const backingId = proxy.resolved_backing_entity_id ?? proxy.backing_entity_id;
     const sourceDevice = deviceName(this.hass, proxy.backing_device_id, "");
-    const sourceEntity = entityShortName(this.hass, backingId, proxy.backing_device_id);
+    const sourceEntity = sourceEntityName(this.hass, backingId, proxy.backing_device_id);
     let second: string;
     let secondClass = "secondary";
     if (!proxy.bound) {
@@ -217,14 +218,14 @@ export class LdDeviceDetails extends LitElement {
       >
       <span class="etext">
         <span class="ename">
-          <span class="nowrap">${name}</span>
+          <span class="nowrap" title=${name}>${name}</span>
           ${proxy.running_total
             ? html`<span class="chip" title=${t("entity.running_total")}
                 >${renderSvgIcon(mdiSigma)} ${t("entity.running_total")}</span
               >`
             : nothing}
         </span>
-        <span class=${secondClass}>${second}</span>
+        <span class=${secondClass} title=${backingId}>${second}</span>
       </span>
       <span class="evalue nowrap"
         >${live ? this.hass.formatEntityState(state!) : renderSpinner(16)}</span

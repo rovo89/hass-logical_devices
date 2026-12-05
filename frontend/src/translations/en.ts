@@ -127,6 +127,9 @@ export const en: Record<string, string> = {
   "delete.body":
     "The logical device and its {count} entities are deleted, including history and running totals. Automations and dashboards using these entities will stop working. Source devices are left unchanged.",
   "edit.title": "Edit logical device",
+  "edit.name": "Name",
+  "edit.area": "Area",
+  "edit.name_required": "Please enter a name.",
   "empty.title": "No logical devices yet",
   "empty.body":
     'A logical device groups entities, e.g. a role like "Herrnhuter Stern", and can be connected to another source device at any time.',

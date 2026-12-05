@@ -9,6 +9,7 @@ import {
   mdiLinkVariantMinus,
   mdiLinkVariantOff,
   mdiOpenInNew,
+  mdiPencil,
   mdiSigma,
   mdiSwapHorizontal,
 } from "@mdi/js";
@@ -49,6 +50,7 @@ import type { HomeAssistant, LogicalDeviceInfo, ProxyInfo } from "../types";
 
 export type RoleAction =
   | "details"
+  | "edit"
   | "connect"
   | "change-source-device"
   | "disconnect"
@@ -115,6 +117,8 @@ export class LdDeviceList extends LitElement {
     const status = roleStatus(this.hass, role, role.id in this.pending);
     const name = roleName(this.hass, role, t);
     const second = this._secondLine(role, status);
+    const statusLabel = t(`status.${status}`);
+    const source = this._sourceText(role, status);
     const dim = status === "pending" || status === "not_connected";
     return html`<div
       class="row ${classMap({ "two-lines": !!second })}"
@@ -126,18 +130,23 @@ export class LdDeviceList extends LitElement {
         <a
           href="/logical-devices/device/${role.id}"
           class="nowrap"
+          title=${name}
           @click=${(ev: MouseEvent) => {
             ev.preventDefault();
             this._action("details", role);
           }}
           >${name}</a
         >
-        ${second ? html`<span class="secondary nowrap ${second.class}">${second.text}</span>` : nothing}
+        ${second
+          ? html`<span class="secondary nowrap ${second.class}" title=${second.text}
+              >${second.text}</span
+            >`
+          : nothing}
       </span>
-      <span class="status-text nowrap ${status}" role="cell"
-        >${t(`status.${status}`)}</span
+      <span class="status-text nowrap ${status}" title=${statusLabel} role="cell"
+        >${statusLabel}</span
       >
-      <span class="source nowrap" role="cell">${this._sourceText(role, status)}</span>
+      <span class="source nowrap" title=${source} role="cell">${source}</span>
       <span class="state" role="cell">${this._renderControl(role, status)}</span>
       <span class="measurements nowrap ${classMap({ dimmed: dim })}" role="cell"
         >${this._renderMeasurements(role, 2)}</span
@@ -170,6 +179,7 @@ export class LdDeviceList extends LitElement {
     const rows = this.roles.map((role) => {
       const status = roleStatus(this.hass, role, role.id in this.pending);
       const name = roleName(this.hass, role, t);
+      const second = this._mobileSecondLine(role, status);
       return html`<div
         class="mrow"
         role="link"
@@ -183,9 +193,11 @@ export class LdDeviceList extends LitElement {
       >
         <span class="status-icon ${status}">${this._statusIcon(status)}</span>
         <span class="mtext">
-          <span class="mname nowrap">${name}</span>
-          <span class="secondary nowrap ${status === "unavailable" ? "warning-text" : ""}"
-            >${this._mobileSecondLine(role, status)}</span
+          <span class="mname nowrap" title=${name}>${name}</span>
+          <span
+            class="secondary nowrap ${status === "unavailable" ? "warning-text" : ""}"
+            title=${second}
+            >${second}</span
           >
         </span>
         <span class="mtrailing">
@@ -303,6 +315,11 @@ export class LdDeviceList extends LitElement {
     return last ? deviceName(this.hass, last, t("device.unknown")) : t("value.unknown");
   }
 
+  /**
+   * The state cell: the toggle (or the state text of other controls) only
+   * while it is usable. Not connected, unavailable and pending rows leave it
+   * empty, the status column explains why.
+   */
   private _renderControl(
     role: LogicalDeviceInfo,
     status: RoleStatus,
@@ -314,28 +331,29 @@ export class LdDeviceList extends LitElement {
       return narrow ? "" : t("value.unknown");
     }
     const state = stateOf(this.hass, control.entity_id);
-    const name = roleName(this.hass, role, t);
-    const label = t("action.toggle_label", { name });
-    if (isToggleProxy(control)) {
-      const live =
-        (status === "connected" || status === "partial") &&
-        state !== undefined &&
-        state.state !== "unavailable";
-      if (live && isDefined("ha-entity-toggle")) {
-        return html`<ha-entity-toggle
-          .stateObj=${state}
-          title=${label}
-          @click=${(ev: Event) => ev.stopPropagation()}
-        ></ha-entity-toggle>`;
-      }
-      return renderSwitch({
-        checked: state?.state === "on",
-        disabled: !live,
-        label,
-        onChange: (checked) => this._toggle(control, checked),
-      });
+    if (
+      (status !== "connected" && status !== "partial") ||
+      state === undefined ||
+      state.state === "unavailable"
+    ) {
+      return "";
     }
-    return html`<span class="nowrap">${formatValue(this.hass, control.entity_id, t)}</span>`;
+    if (!isToggleProxy(control)) {
+      return html`<span class="nowrap">${formatValue(this.hass, control.entity_id, t)}</span>`;
+    }
+    const label = t("action.toggle_label", { name: roleName(this.hass, role, t) });
+    if (isDefined("ha-entity-toggle")) {
+      return html`<ha-entity-toggle
+        .stateObj=${state}
+        title=${label}
+        @click=${(ev: Event) => ev.stopPropagation()}
+      ></ha-entity-toggle>`;
+    }
+    return renderSwitch({
+      checked: state.state === "on",
+      label,
+      onChange: (checked) => this._toggle(control, checked),
+    });
   }
 
   private _renderMeasurements(role: LogicalDeviceInfo, max: number) {
@@ -359,6 +377,12 @@ export class LdDeviceList extends LitElement {
     const anyBound = boundProxies(role).length > 0;
     return [
       { id: "details", label: t("action.details"), iconPath: mdiInformationOutline },
+      {
+        id: "edit",
+        label: t("action.edit"),
+        iconPath: mdiPencil,
+        disabled: !role.device_id,
+      },
       status === "not_connected"
         ? { id: "connect", label: t("action.connect_ellipsis"), iconPath: mdiLinkVariant }
         : {
@@ -425,7 +449,11 @@ export class LdDeviceList extends LitElement {
       .header,
       .row {
         display: grid;
-        grid-template-columns: 40px minmax(180px, 1fr) 160px 200px 72px minmax(160px, 1fr) 180px;
+        /* The name gets the most room; status, source and readings share the
+           rest and keep a width that fits their usual text. */
+        grid-template-columns:
+          40px minmax(200px, 3fr) minmax(128px, 1fr) minmax(136px, 1.4fr) 72px
+          minmax(132px, 1.2fr) 160px;
         align-items: center;
         column-gap: 8px;
         border-bottom: 1px solid var(--divider-color);

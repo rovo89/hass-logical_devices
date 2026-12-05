@@ -1,6 +1,6 @@
 // Dialog "Logisches Gerät erstellen": name, area, an optional template device
-// whose entities become the proxies, running-total and connect-now switches,
-// and the auto-naming checkbox. One dialog, no steps.
+// whose entities become the proxies, and the running-total, connect-now and
+// auto-naming switches. One dialog, no steps.
 import { mdiSigma } from "@mdi/js";
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { property, state } from "lit/decorators.js";
@@ -31,6 +31,13 @@ import {
 } from "../model";
 import { fallbackStyles } from "../styles";
 import { isWsError, type HomeAssistant, type ProxySpec } from "../types";
+import {
+  focusNameField,
+  formStyles,
+  isEnterInNameField,
+  renderAreaField,
+  renderNameField,
+} from "./fields";
 
 export type AutoNameKind = "main" | "power" | "energy" | "other";
 
@@ -126,8 +133,19 @@ export class LdCreateDialog extends LitElement {
       @closed=${() => fireInternal(this, "ld-dialog-closed")}
     >
       <div class="form" @keydown=${this._keydown}>
-        ${this._renderNameField()}
-        ${this._renderAreaField()}
+        ${renderNameField({
+          label: t("create.name"),
+          value: this._name,
+          error: this._nameError,
+          onInput: this._setName,
+        })}
+        ${renderAreaField(this.hass, {
+          label: t("create.area"),
+          value: this._areaId,
+          onChange: (value) => {
+            this._areaId = value;
+          },
+        })}
         <div class="divider"></div>
         <div class="section-label">${t("create.template_section")}</div>
         ${this._renderDeviceField()}
@@ -187,7 +205,7 @@ export class LdCreateDialog extends LitElement {
                 </div>
               </div>
               <div class="switch-row">
-                ${renderCheckbox({
+                ${renderSwitch({
                   checked: this._autoName,
                   label: t("create.auto_name"),
                   onChange: (value) => {
@@ -222,74 +240,12 @@ export class LdCreateDialog extends LitElement {
     </ld-dialog>`;
   }
 
-  private _renderNameField() {
-    const t = this.localize;
-    if (isDefined("ha-input")) {
-      return html`<ha-input
-        class="name"
-        .label=${t("create.name")}
-        .value=${this._name}
-        required
-        autofocus
-        .hint=${this._nameError ?? ""}
-        @input=${this._nameInput}
-      ></ha-input>
-      ${this._nameError && false ? nothing : nothing}`;
-    }
-    return html`<label class="field">
-      <span class="label">${t("create.name")} *</span>
-      <input
-        type="text"
-        .value=${this._name}
-        required
-        autofocus
-        @input=${this._nameInput}
-      />
-      ${this._nameError
-        ? html`<span class="helper error">${this._nameError}</span>`
-        : nothing}
-    </label>`;
-  }
-
-  private _nameInput = (ev: Event) => {
-    this._name = (ev.target as HTMLInputElement).value;
-    if (this._name.trim()) {
+  private _setName = (value: string) => {
+    this._name = value;
+    if (value.trim()) {
       this._nameError = undefined;
     }
   };
-
-  private _renderAreaField() {
-    const t = this.localize;
-    if (isDefined("ha-selector")) {
-      return html`<ha-selector
-        .hass=${this.hass}
-        .selector=${{ area: {} }}
-        .value=${this._areaId}
-        .label=${t("create.area")}
-        .required=${false}
-        @value-changed=${(ev: CustomEvent<{ value?: string }>) => {
-          this._areaId = ev.detail.value || undefined;
-        }}
-      ></ha-selector>`;
-    }
-    const areas = Object.values(this.hass.areas).sort((a, b) =>
-      compareNames(a.name, b.name),
-    );
-    return html`<label class="field">
-      <span class="label">${t("create.area")}</span>
-      <select
-        .value=${this._areaId ?? ""}
-        @change=${(ev: Event) => {
-          this._areaId = (ev.target as HTMLSelectElement).value || undefined;
-        }}
-      >
-        <option value="">—</option>
-        ${areas.map(
-          (area) => html`<option value=${area.area_id}>${area.name}</option>`,
-        )}
-      </select>
-    </label>`;
-  }
 
   private _renderDeviceField() {
     const t = this.localize;
@@ -405,11 +361,7 @@ export class LdCreateDialog extends LitElement {
   }
 
   private _keydown = (ev: KeyboardEvent) => {
-    if (
-      ev.key === "Enter" &&
-      (ev.target as HTMLElement).closest?.(".name, .field input") !== null &&
-      !(ev.target as HTMLElement).matches?.("select, ha-selector, ha-selector *")
-    ) {
+    if (isEnterInNameField(ev)) {
       ev.preventDefault();
       this._submit();
     }
@@ -423,9 +375,7 @@ export class LdCreateDialog extends LitElement {
     const name = this._name.trim();
     if (!name) {
       this._nameError = t("create.name_required");
-      this.renderRoot
-        .querySelector<HTMLElement>(".name, .field input")
-        ?.focus();
+      focusNameField(this.renderRoot);
       return;
     }
     const entities = this._entities().filter((entity) =>
@@ -511,18 +461,8 @@ export class LdCreateDialog extends LitElement {
 
   static styles = [
     ...fallbackStyles,
+    formStyles,
     css`
-      .form {
-        display: flex;
-        flex-direction: column;
-        gap: 16px;
-        padding-top: 4px;
-      }
-      ha-input,
-      ha-selector {
-        display: block;
-        width: 100%;
-      }
       .divider {
         height: 1px;
         background: var(--divider-color);
@@ -590,9 +530,7 @@ export class LdCreateDialog extends LitElement {
         gap: 16px;
       }
       .switch-row > ha-switch,
-      .switch-row > ha-checkbox,
-      .switch-row > .switch,
-      .switch-row > .checkbox {
+      .switch-row > .switch {
         flex: none;
         margin-top: 2px;
       }

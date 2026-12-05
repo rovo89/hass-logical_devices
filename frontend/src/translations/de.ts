@@ -128,6 +128,9 @@ export const de: Record<string, string> = {
   "delete.body":
     "Das logische Gerät und seine {count} Entitäten werden gelöscht, einschließlich Verlauf und laufender Summen. Automationen und Dashboards, die diese Entitäten verwenden, funktionieren danach nicht mehr. Quellgeräte bleiben unverändert.",
   "edit.title": "Logisches Gerät bearbeiten",
+  "edit.name": "Name",
+  "edit.area": "Bereich",
+  "edit.name_required": "Bitte einen Namen eingeben.",
   "empty.title": "Noch keine logischen Geräte",
   "empty.body":
     "Ein logisches Gerät bündelt Entitäten, z. B. eine Rolle wie „Herrnhuter Stern“, und lässt sich jederzeit mit einem anderen Quellgerät verbinden.",
