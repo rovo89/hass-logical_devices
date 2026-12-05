@@ -344,6 +344,16 @@ export const sourceEntityName = (
   return main ? domainTitle(hass, domainOf(entityId)) : name;
 };
 
+/** The entity a proxy reads from (the current one, else the last) with its device's and its own name. */
+export const proxySource = (hass: HomeAssistant, proxy: ProxyInfo) => {
+  const entityId = proxy.resolved_backing_entity_id ?? proxy.backing_entity_id;
+  return {
+    entityId,
+    device: deviceName(hass, proxy.backing_device_id, ""),
+    entity: sourceEntityName(hass, entityId, proxy.backing_device_id),
+  };
+};
+
 export const humanize = (entityId: string) =>
   (entityId.split(".")[1] ?? entityId)
     .split("_")
@@ -353,6 +363,26 @@ export const humanize = (entityId: string) =>
 export const isCumulative = (state: HassEntityState | undefined) =>
   state?.attributes.state_class === "total" ||
   state?.attributes.state_class === "total_increasing";
+
+/** Sensors that count up: the only valid sources of a running total. */
+export const cumulativeSensorIds = (hass: HomeAssistant): string[] =>
+  Object.values(hass.states)
+    .filter(
+      (state) => domainOf(state.entity_id) === "sensor" && isCumulative(state),
+    )
+    .map((state) => state.entity_id);
+
+/** Entity IDs of all logical-device proxies, which cannot serve as a source. */
+export const proxyEntityIds = (
+  hass: HomeAssistant,
+  roles: LogicalDeviceInfo[],
+): string[] =>
+  unique([
+    ...roles.flatMap((role) => role.proxies.map((proxy) => proxy.entity_id)),
+    ...Object.values(hass.entities)
+      .filter((entry) => entry.platform === "logical_devices")
+      .map((entry) => entry.entity_id),
+  ]);
 
 export const isSupportedDomain = (entityId: string) =>
   (SUPPORTED_PLATFORMS as readonly string[]).includes(domainOf(entityId));

@@ -12,7 +12,6 @@ import {
   isDefined,
   renderButton,
   renderCheckbox,
-  renderSwitch,
   showToast,
   defineElement,
 } from "../elements";
@@ -24,11 +23,10 @@ import {
   displayDeviceName,
   formatValue,
   isOwnDevice,
-  OTHER_CONTROL_DOMAINS,
   templateEntities,
-  TOGGLE_DOMAINS,
   type TemplateEntity,
 } from "../model";
+import { autoNamePlan, type AutoNamePlan } from "../naming";
 import { fallbackStyles } from "../styles";
 import { isWsError, type HomeAssistant, type ProxySpec } from "../types";
 import {
@@ -37,14 +35,8 @@ import {
   isEnterInNameField,
   renderAreaField,
   renderNameField,
+  renderSwitchRow,
 } from "./fields";
-
-export type AutoNameKind = "main" | "power" | "energy" | "other";
-
-export interface AutoNamePlan {
-  deviceName: string;
-  entities: { backing_entity_id: string; kind: AutoNameKind }[];
-}
 
 export interface CreatedDetail {
   logical_device_id: string;
@@ -178,45 +170,30 @@ export class LdCreateDialog extends LitElement {
         ${checked.length
           ? html`<div class="divider"></div>
               ${anyCumulative
-                ? html`<div class="switch-row">
-                    ${renderSwitch({
-                      checked: this._runningTotal,
-                      label: t("create.running_total"),
-                      onChange: (value) => {
-                        this._runningTotal = value;
-                      },
-                    })}
-                    <div class="switch-text">
-                      <div>${t("create.running_total")}</div>
-                      <div class="secondary">${t("create.running_total_help")}</div>
-                    </div>
-                  </div>`
+                ? renderSwitchRow({
+                    checked: this._runningTotal,
+                    label: t("create.running_total"),
+                    help: t("create.running_total_help"),
+                    onChange: (value) => {
+                      this._runningTotal = value;
+                    },
+                  })
                 : nothing}
-              <div class="switch-row">
-                ${renderSwitch({
-                  checked: this._connectNow,
-                  label: t("create.connect_now", { device: templateDevice }),
-                  onChange: (value) => {
-                    this._connectNow = value;
-                  },
-                })}
-                <div class="switch-text">
-                  ${t("create.connect_now", { device: templateDevice })}
-                </div>
-              </div>
-              <div class="switch-row">
-                ${renderSwitch({
-                  checked: this._autoName,
-                  label: t("create.auto_name"),
-                  onChange: (value) => {
-                    this._autoName = value;
-                  },
-                })}
-                <div class="switch-text">
-                  <div>${t("create.auto_name")}</div>
-                  <div class="secondary">${t("create.auto_name_help")}</div>
-                </div>
-              </div>`
+              ${renderSwitchRow({
+                checked: this._connectNow,
+                label: t("create.connect_now", { device: templateDevice }),
+                onChange: (value) => {
+                  this._connectNow = value;
+                },
+              })}
+              ${renderSwitchRow({
+                checked: this._autoName,
+                label: t("create.auto_name"),
+                help: t("create.auto_name_help"),
+                onChange: (value) => {
+                  this._autoName = value;
+                },
+              })}`
           : nothing}
       </div>
       ${renderButton({
@@ -425,48 +402,24 @@ export class LdCreateDialog extends LitElement {
     }
   }
 
-  /** Which entity becomes the main one and which the power / energy sensor. */
   private _autoNamePlan(
     deviceNameValue: string,
     entities: TemplateEntity[],
   ): AutoNamePlan {
-    const main =
-      entities.find((entity) => TOGGLE_DOMAINS.includes(entity.domain)) ??
-      entities.find((entity) => OTHER_CONTROL_DOMAINS.includes(entity.domain));
-    const power = entities.find(
-      (entity) =>
-        entity.domain === "sensor" &&
-        entity.state?.attributes.device_class === "power",
-    );
-    const energy = entities.find(
-      (entity) =>
-        entity.domain === "sensor" &&
-        entity.state?.attributes.device_class === "energy",
-    );
-    return {
-      deviceName: deviceNameValue,
-      entities: entities.map((entity) => ({
-        backing_entity_id: entity.entry.entity_id,
-        kind:
-          entity === main
-            ? "main"
-            : entity === power
-              ? "power"
-              : entity === energy
-                ? "energy"
-                : "other",
+    return autoNamePlan(
+      deviceNameValue,
+      entities.map((entity) => ({
+        entityId: entity.entry.entity_id,
+        domain: entity.domain,
+        deviceClass: entity.state?.attributes.device_class,
       })),
-    };
+    );
   }
 
   static styles = [
     ...fallbackStyles,
     formStyles,
     css`
-      .divider {
-        height: 1px;
-        background: var(--divider-color);
-      }
       .section-label {
         font-weight: var(--ha-font-weight-medium, 500);
         margin-bottom: -8px;
@@ -518,27 +471,6 @@ export class LdCreateDialog extends LitElement {
       }
       .hint {
         margin-top: -4px;
-      }
-      .field-error {
-        color: var(--error-color);
-        font-size: var(--ha-font-size-s, 12px);
-        margin-top: -8px;
-      }
-      .switch-row {
-        display: flex;
-        align-items: flex-start;
-        gap: 16px;
-      }
-      .switch-row > ha-switch,
-      .switch-row > .switch {
-        flex: none;
-        margin-top: 2px;
-      }
-      .switch-text {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-        padding-top: 2px;
       }
       details.diagnostics summary {
         cursor: pointer;

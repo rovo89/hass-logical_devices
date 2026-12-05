@@ -64,6 +64,7 @@ export const en: Record<string, string> = {
   "entity.not_connected_last": "Not connected · last {entity}",
   "entity.source_missing": "Source missing: {entity_id}",
   "entity.running_total": "Running total",
+  "entity.menu_label": "Menu for {name}",
   "create.title": "Create logical device",
   "create.name": "Name",
   "create.area": "Area",
@@ -118,6 +119,9 @@ export const en: Record<string, string> = {
   "add_entity.source": "Source",
   "add_entity.running_total": "Keep a running total",
   "add_entity.connect_now": "Connect now",
+  "add_entity.auto_name": "Name sensibly",
+  "add_entity.auto_name_help":
+    "Power and energy sensors are named “Power” and “Energy”, other entities keep their name.",
   "change_source.title": 'Change source of "{name}"',
   "connect_entity.title": 'Connect "{name}"',
   "remove_entity.title": 'Remove entity "{name}"?',

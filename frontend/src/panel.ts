@@ -19,19 +19,24 @@ import { property, state } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
 import {
   deleteDevice,
+  deleteProxy,
   fetchList,
   subscribeUpdates,
   unbindDevice,
+  unbindProxy,
   updateEntityRegistryEntry,
 } from "./api";
 import "./components/ld-menu";
 import type { MenuItem } from "./components/ld-menu";
+import "./dialogs/ld-add-entity-dialog";
+import type { AddedDetail } from "./dialogs/ld-add-entity-dialog";
 import "./dialogs/ld-confirm-dialog";
 import type { ConfirmParams } from "./dialogs/ld-confirm-dialog";
 import "./dialogs/ld-connect-dialog";
 import "./dialogs/ld-create-dialog";
-import type { AutoNamePlan, CreatedDetail } from "./dialogs/ld-create-dialog";
+import type { CreatedDetail } from "./dialogs/ld-create-dialog";
 import "./dialogs/ld-edit-dialog";
+import "./dialogs/ld-entity-source-dialog";
 import {
   fireEvent,
   isDefined,
@@ -48,10 +53,12 @@ import {
   boundProxies,
   compareNames,
   deviceName,
+  proxySource,
   roleName,
   slugify,
   sourceDeviceIds,
 } from "./model";
+import type { AutoNamePlan } from "./naming";
 import { fallbackStyles } from "./styles";
 import {
   isWsError,
@@ -59,9 +66,13 @@ import {
   type ListResult,
   type LogicalDeviceInfo,
   type PanelInfo,
+  type ProxyInfo,
   type Route,
 } from "./types";
-import "./views/ld-device-details";
+import {
+  proxyDisplayName,
+  type EntityActionDetail,
+} from "./views/ld-device-details";
 import "./views/ld-device-list";
 import type { RoleActionDetail } from "./views/ld-device-list";
 import "./views/ld-source-list";
@@ -80,6 +91,8 @@ type DialogSpec =
   | { kind: "create" }
   | { kind: "edit"; deviceId: string }
   | { kind: "connect"; roleId: string; deviceId?: string }
+  | { kind: "entity-source"; roleId: string; proxyId: string }
+  | { kind: "add-entity"; roleId: string }
   | { kind: "confirm"; params: ConfirmParams };
 
 interface PendingMark {
@@ -288,7 +301,6 @@ export class LogicalDevicesPanel extends LitElement {
         continue;
       }
       const settled =
-        role.proxies.length > 0 &&
         role.proxies.every(
           (proxy) =>
             proxy.entity_id &&
@@ -331,6 +343,12 @@ export class LogicalDevicesPanel extends LitElement {
       return (
         !!role &&
         role.proxies.length > 0 &&
+        // A list fetched before the save may not have the new proxy yet.
+        job.entities.every(
+          (entry) =>
+            !entry.proxy_id ||
+            role.proxies.some((proxy) => proxy.id === entry.proxy_id),
+        ) &&
         role.proxies.every(
           (proxy) => proxy.entity_id && this.hass.entities[proxy.entity_id],
         )
@@ -349,8 +367,10 @@ export class LogicalDevicesPanel extends LitElement {
     const t = this._localize;
     const deviceSlug = slugify(plan.deviceName);
     for (const proxy of role.proxies) {
-      const entry = plan.entities.find(
-        (item) => item.backing_entity_id === proxy.backing_entity_id,
+      const entry = plan.entities.find((item) =>
+        item.proxy_id
+          ? item.proxy_id === proxy.id
+          : item.backing_entity_id === proxy.backing_entity_id,
       );
       if (!proxy.entity_id || !entry || entry.kind === "other") {
         continue;
@@ -589,6 +609,7 @@ export class LogicalDevicesPanel extends LitElement {
           .pending=${view.id in this._pending}
           .localize=${t}
           @ld-action=${this._handleAction}
+          @ld-entity-action=${this._handleEntityAction}
         ></ld-device-details>`;
       default:
         return html`${roles.length
@@ -678,6 +699,28 @@ export class LogicalDevicesPanel extends LitElement {
           @refetch=${() => this._scheduleRefetch()}
           @ld-dialog-closed=${close}
         ></ld-edit-dialog>`;
+      case "entity-source":
+        return html`<ld-entity-source-dialog
+          .hass=${this.hass}
+          .localize=${t}
+          .roleId=${dialog.roleId}
+          .proxyId=${dialog.proxyId}
+          .roles=${roles}
+          @bound=${(ev: CustomEvent<{ roleId: string }>) =>
+            this._markPending(ev.detail.roleId)}
+          @refetch=${() => this._scheduleRefetch()}
+          @ld-dialog-closed=${close}
+        ></ld-entity-source-dialog>`;
+      case "add-entity":
+        return html`<ld-add-entity-dialog
+          .hass=${this.hass}
+          .localize=${t}
+          .roleId=${dialog.roleId}
+          .roles=${roles}
+          @added=${this._entityAdded}
+          @refetch=${() => this._scheduleRefetch()}
+          @ld-dialog-closed=${close}
+        ></ld-add-entity-dialog>`;
       case "connect":
         return html`<ld-connect-dialog
           .hass=${this.hass}
@@ -813,6 +856,77 @@ export class LogicalDevicesPanel extends LitElement {
     }
   };
 
+  private _handleEntityAction = (ev: CustomEvent<EntityActionDetail>) => {
+    const { action, roleId, proxyId } = ev.detail;
+    const role = this._list?.logical_devices.find((item) => item.id === roleId);
+    if (!role) {
+      return;
+    }
+    if (action === "add") {
+      this._dialog = { kind: "add-entity", roleId };
+      return;
+    }
+    const proxy = role.proxies.find((item) => item.id === proxyId);
+    if (!proxy) {
+      return;
+    }
+    switch (action) {
+      case "change-source":
+      case "connect":
+        this._dialog = { kind: "entity-source", roleId, proxyId: proxy.id };
+        break;
+      case "disconnect":
+        void this._disconnectEntity(role, proxy);
+        break;
+      case "remove":
+        this._confirmRemoveEntity(role, proxy);
+        break;
+    }
+  };
+
+  /** Disconnecting one entity is reversible: no confirmation. */
+  private async _disconnectEntity(role: LogicalDeviceInfo, proxy: ProxyInfo) {
+    try {
+      await unbindProxy(this.hass, proxy.id);
+      this._markPending(role.id);
+    } catch (error) {
+      const t = this._localize;
+      if (isWsError(error) && error.code === "not_found") {
+        showToast(this, t("error.not_found"));
+        this._scheduleRefetch();
+      } else {
+        showToast(
+          this,
+          t("error.generic", {
+            message: isWsError(error) ? error.message : String(error),
+          }),
+        );
+      }
+    }
+  }
+
+  private _confirmRemoveEntity(role: LogicalDeviceInfo, proxy: ProxyInfo) {
+    const t = this._localize;
+    const source = proxySource(this.hass, proxy);
+    this._dialog = {
+      kind: "confirm",
+      params: {
+        title: t("remove_entity.title", {
+          name: proxyDisplayName(this.hass, role, proxy),
+        }),
+        body: t("remove_entity.body", {
+          source: [source.device, source.entity].filter(Boolean).join(" "),
+        }),
+        actionLabel: t("action.remove"),
+        danger: true,
+        action: async () => {
+          await deleteProxy(this.hass, proxy.id);
+          this._markPending(role.id);
+        },
+      },
+    };
+  }
+
   private _confirmDisconnect(role: LogicalDeviceInfo) {
     const t = this._localize;
     const device = sourceDeviceIds(role)
@@ -902,6 +1016,16 @@ export class LogicalDevicesPanel extends LitElement {
       },
     };
   }
+
+  private _entityAdded = (ev: CustomEvent<AddedDetail>) => {
+    const { roleId, autoName } = ev.detail;
+    this._markPending(roleId);
+    if (autoName) {
+      // Named once the reload has given the new entity its registry entry.
+      this._queueRename(roleId, autoName);
+      this._scheduleRefetch();
+    }
+  };
 
   private _created = async (ev: CustomEvent<CreatedDetail>) => {
     const { logical_device_id, autoName } = ev.detail;

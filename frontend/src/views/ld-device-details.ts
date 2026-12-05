@@ -1,16 +1,24 @@
 // Details page of one logical device: the connection card and the entity list.
-// Fires "ld-action" {action, roleId} and opens more-info for entity rows.
+// Fires "ld-action" {action, roleId} for the device, "ld-entity-action"
+// {action, roleId, proxyId?} for the entities, and opens more-info for entity
+// rows.
 import {
   mdiAlertCircleOutline,
+  mdiCogOutline,
+  mdiDelete,
   mdiLinkVariant,
   mdiLinkVariantMinus,
   mdiLinkVariantOff,
   mdiOpenInNew,
+  mdiPlus,
   mdiSigma,
+  mdiSwapHorizontal,
 } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
 import { property } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
+import "../components/ld-menu";
+import type { MenuItem } from "../components/ld-menu";
 import {
   fireInternal,
   isDefined,
@@ -29,15 +37,29 @@ import {
   lastDeviceId,
   lastKind,
   orderedProxies,
+  proxySource,
   roleStatus,
   sourceDeviceIds,
-  sourceEntityName,
   stateOf,
   type RoleStatus,
 } from "../model";
 import { fallbackStyles } from "../styles";
 import type { HomeAssistant, LogicalDeviceInfo, ProxyInfo } from "../types";
 import type { RoleActionDetail } from "./ld-device-list";
+
+export type EntityAction =
+  | "change-source"
+  | "connect"
+  | "disconnect"
+  | "remove"
+  | "add";
+
+export interface EntityActionDetail {
+  action: EntityAction;
+  roleId: string;
+  /** The entity's proxy; none for "add". */
+  proxyId?: string;
+}
 
 declare global {
   interface HTMLElementTagNameMap {
@@ -171,8 +193,17 @@ export class LdDeviceDetails extends LitElement {
   private _renderEntities() {
     const t = this.localize;
     const proxies = orderedProxies(this.hass, this.logicalDevice);
-    return html`<div class="section-title">
-        ${t("card.entities", { count: proxies.length })}
+    return html`<div class="section-header">
+        <div class="section-title">
+          ${t("card.entities", { count: proxies.length })}
+        </div>
+        ${renderButton({
+          label: t("action.add_entity"),
+          appearance: "plain",
+          iconPath: mdiPlus,
+          disabled: this.pending,
+          onClick: () => this._entityAction("add"),
+        })}
       </div>
       <div class="entities">
         ${proxies.map((proxy) => this._renderEntityRow(proxy))}
@@ -182,39 +213,42 @@ export class LdDeviceDetails extends LitElement {
   private _renderEntityRow(proxy: ProxyInfo) {
     const t = this.localize;
     const state = stateOf(this.hass, proxy.entity_id);
-    const live = !!proxy.entity_id && state !== undefined;
+    // While a change is being applied the rows wait for the reload.
+    const live = !!proxy.entity_id && state !== undefined && !this.pending;
     const name = proxyDisplayName(this.hass, this.logicalDevice, proxy);
-    const backingId = proxy.resolved_backing_entity_id ?? proxy.backing_entity_id;
-    const sourceDevice = deviceName(this.hass, proxy.backing_device_id, "");
-    const sourceEntity = sourceEntityName(this.hass, backingId, proxy.backing_device_id);
+    const source = proxySource(this.hass, proxy);
     let second: string;
     let secondClass = "secondary";
     if (!proxy.bound) {
       second = t("entity.not_connected_last", {
-        entity: [sourceDevice, sourceEntity].filter(Boolean).join(" "),
+        entity: [source.device, source.entity].filter(Boolean).join(" "),
       });
     } else if (!proxy.resolved_backing_entity_id) {
       second = t("entity.source_missing", { entity_id: proxy.backing_entity_id });
       secondClass = "secondary warning-text";
-    } else if (sourceDevice) {
-      second = t("entity.source", { device: sourceDevice, entity: sourceEntity });
+    } else if (source.device) {
+      second = t("entity.source", { device: source.device, entity: source.entity });
     } else {
-      second = t("entity.source_no_device", { entity: sourceEntity });
+      second = t("entity.source_no_device", { entity: source.entity });
     }
     return html`<div
       class="erow ${classMap({ dimmed: !live, clickable: live })}"
       role=${live ? "button" : "listitem"}
       tabindex=${live ? "0" : "-1"}
-      @click=${() => live && showMoreInfo(this, proxy.entity_id!)}
+      @click=${(ev: MouseEvent) => this._rowClick(ev, proxy, live)}
       @keydown=${(ev: KeyboardEvent) => {
-        if (live && (ev.key === "Enter" || ev.key === " ")) {
+        if (
+          live &&
+          ev.target === ev.currentTarget &&
+          (ev.key === "Enter" || ev.key === " ")
+        ) {
           ev.preventDefault();
           showMoreInfo(this, proxy.entity_id!);
         }
       }}
     >
       <span class="eicon"
-        >${renderEntityIcon(proxy.entity_id ?? proxy.backing_entity_id, state ?? stateOf(this.hass, backingId))}</span
+        >${renderEntityIcon(proxy.entity_id ?? proxy.backing_entity_id, state ?? stateOf(this.hass, source.entityId))}</span
       >
       <span class="etext">
         <span class="ename">
@@ -225,12 +259,79 @@ export class LdDeviceDetails extends LitElement {
               >`
             : nothing}
         </span>
-        <span class=${secondClass} title=${backingId}>${second}</span>
+        <span class=${secondClass} title=${source.entityId}>${second}</span>
       </span>
       <span class="evalue nowrap"
         >${live ? this.hass.formatEntityState(state!) : renderSpinner(16)}</span
       >
+      ${proxy.entity_id && !this.pending
+        ? html`<ld-menu
+            class="emenu"
+            .items=${this._entityMenuItems(proxy)}
+            .label=${t("entity.menu_label", { name })}
+            @menu-action=${(ev: CustomEvent<{ id: string }>) =>
+              this._entityMenuAction(proxy, ev.detail.id)}
+          ></ld-menu>`
+        : html`<span class="emenu-space"></span>`}
     </div>`;
+  }
+
+  /** Items by state: a bound entity changes or loses its source, an unbound one gets a new one. */
+  private _entityMenuItems(proxy: ProxyInfo): MenuItem[] {
+    const t = this.localize;
+    return [
+      ...(proxy.bound
+        ? [
+            {
+              id: "change-source",
+              label: t("action.change_source"),
+              iconPath: mdiSwapHorizontal,
+            },
+            {
+              id: "disconnect",
+              label: t("action.disconnect"),
+              iconPath: mdiLinkVariantOff,
+            },
+          ]
+        : [
+            {
+              id: "connect",
+              label: t("action.connect_ellipsis"),
+              iconPath: mdiLinkVariant,
+            },
+          ]),
+      { id: "settings", label: t("action.entity_settings"), iconPath: mdiCogOutline },
+      { id: "divider", label: "", divider: true },
+      { id: "remove", label: t("action.remove"), iconPath: mdiDelete, danger: true },
+    ];
+  }
+
+  private _entityMenuAction(proxy: ProxyInfo, id: string) {
+    if (id === "settings") {
+      if (proxy.entity_id) {
+        showMoreInfo(this, proxy.entity_id);
+      }
+      return;
+    }
+    this._entityAction(id as EntityAction, proxy.id);
+  }
+
+  /** A click on the row opens more-info, a click in its menu does not. */
+  private _rowClick(ev: MouseEvent, proxy: ProxyInfo, live: boolean) {
+    const inMenu = ev
+      .composedPath()
+      .some((node) => node instanceof Element && node.localName === "ld-menu");
+    if (live && !inMenu) {
+      showMoreInfo(this, proxy.entity_id!);
+    }
+  }
+
+  private _entityAction(action: EntityAction, proxyId?: string) {
+    fireInternal<EntityActionDetail>(this, "ld-entity-action", {
+      action,
+      roleId: this.logicalDevice.id,
+      proxyId,
+    });
   }
 
   private _action(action: string, deviceId?: string) {
@@ -260,6 +361,14 @@ export class LdDeviceDetails extends LitElement {
         font-weight: var(--ha-font-weight-normal, 400);
         line-height: 1.2;
         padding: 16px 16px 8px;
+      }
+      .section-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0 8px;
+        padding-right: 8px;
       }
       .connection {
         display: flex;
@@ -308,7 +417,7 @@ export class LdDeviceDetails extends LitElement {
         align-items: center;
         gap: 16px;
         min-height: 64px;
-        padding: 8px 16px;
+        padding: 8px 8px 8px 16px;
       }
       .erow.clickable {
         cursor: pointer;
@@ -343,6 +452,14 @@ export class LdDeviceDetails extends LitElement {
         display: flex;
         align-items: center;
         max-width: 40%;
+      }
+      .emenu,
+      .emenu-space {
+        flex: none;
+        margin-inline-start: -8px;
+      }
+      .emenu-space {
+        width: 48px;
       }
     `,
   ];
