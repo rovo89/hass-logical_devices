@@ -23,7 +23,7 @@ from homeassistant.helpers.restore_state import ExtraStoredData, RestoreEntity
 from homeassistant.helpers.typing import StateType
 from homeassistant.util import dt as dt_util
 
-from .backing_entity import BackingEntityResolver
+from .backing_entity import BackingEntityResolver, recorded_backing_attributes
 from .const import DOMAIN
 from .proxy_name import resolve_proxy_name
 from .running_total import RunningTotal, reading_from_state
@@ -61,6 +61,7 @@ class LogicalDeviceSensor(SensorEntity):
     def __init__(self, hass: HomeAssistant, definition: ProxyDefinition) -> None:
         """Initialize a logical-device sensor."""
         self._backing_hass = hass
+        self._definition = definition
         self._attr_name = resolve_proxy_name(hass, definition)
         self._attr_unique_id = definition.id
         self._attr_device_info = DeviceInfo(
@@ -159,9 +160,11 @@ class LogicalDeviceSensor(SensorEntity):
         self.async_write_ha_state()
 
     def _backing_attribute(self, name: str) -> Any:
-        """Return an attribute from the current backing state."""
+        """Return a backing-state attribute, or its registry record without a state."""
         if self._backing_state is None:
-            return None
+            return recorded_backing_attributes(
+                self._backing_hass, self._definition
+            ).get(name)
         return self._backing_state.attributes.get(name)
 
 

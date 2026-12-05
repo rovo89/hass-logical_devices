@@ -1,7 +1,7 @@
 """Integration tests using Home Assistant's real config-entry runtime."""
 
 from homeassistant.components.number import ATTR_MAX, ATTR_MIN, ATTR_STEP
-from homeassistant.components.sensor import ATTR_OPTIONS
+from homeassistant.components.sensor import ATTR_OPTIONS, ATTR_STATE_CLASS
 from homeassistant.const import (
     ATTR_DEVICE_CLASS,
     ATTR_MODE,
@@ -12,7 +12,13 @@ from homeassistant.const import (
     STATE_UNAVAILABLE,
     Platform,
 )
-from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
+from homeassistant.core import (
+    Event,
+    EventStateChangedData,
+    HomeAssistant,
+    State,
+    callback,
+)
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
@@ -566,3 +572,110 @@ async def test_enum_sensor_proxy_publishes_backing_options(
     assert proxy_state.state == "bulk"
     assert proxy_state.attributes[ATTR_DEVICE_CLASS] == "enum"
     assert proxy_state.attributes[ATTR_OPTIONS] == backing_options
+
+
+async def test_proxies_without_backing_state_keep_recorded_metadata(
+    hass: HomeAssistant,
+) -> None:
+    """Disconnected or stateless proxies keep their backing's recorded metadata.
+
+    Like any unavailable entity, they keep device class, unit, and state class,
+    so icons and history graphs do not change while no source is connected.
+    """
+    entities = er.async_get(hass)
+    power = entities.async_get_or_create(
+        "sensor",
+        "test",
+        "power",
+        capabilities={ATTR_STATE_CLASS: "measurement"},
+        original_device_class="power",
+        unit_of_measurement="W",
+    )
+    running = entities.async_get_or_create(
+        "binary_sensor", "test", "running", original_device_class="running"
+    )
+    voltage = entities.async_get_or_create(
+        "sensor",
+        "test",
+        "voltage",
+        capabilities={ATTR_STATE_CLASS: "measurement"},
+        original_device_class="voltage",
+        unit_of_measurement="V",
+    )
+    persisted = IntegrationData(
+        logical_devices=(LogicalDevice(id=LOGICAL_DEVICE_ID),),
+        proxies=(
+            ProxyDefinition(
+                id=SENSOR_PROXY_ID,
+                logical_device_id=LOGICAL_DEVICE_ID,
+                platform="sensor",
+                backing_entity_id=power.entity_id,
+                backing_entity_registry_id=power.id,
+                bound=False,
+            ),
+            ProxyDefinition(
+                id=BINARY_SENSOR_PROXY_ID,
+                logical_device_id=LOGICAL_DEVICE_ID,
+                platform="binary_sensor",
+                backing_entity_id=running.entity_id,
+                backing_entity_registry_id=running.id,
+                bound=False,
+            ),
+            ProxyDefinition(
+                id=ENUM_SENSOR_PROXY_ID,
+                logical_device_id=LOGICAL_DEVICE_ID,
+                platform="sensor",
+                backing_entity_id=voltage.entity_id,
+                backing_entity_registry_id=voltage.id,
+            ),
+        ),
+    )
+    store = Store[dict[str, list[dict[str, StoredValue]]]](
+        hass,
+        STORAGE_VERSION,
+        f"{DOMAIN}.{CONFIG_ENTRY_ID}",
+    )
+    await store.async_save(persisted.as_dict())
+    entry = MockConfigEntry(
+        data={},
+        domain=DOMAIN,
+        source="user",
+        title="Logical Devices",
+        unique_id=DOMAIN,
+        entry_id=CONFIG_ENTRY_ID,
+    )
+    entry.add_to_hass(hass)
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    def proxy_state(platform: Platform, proxy_id: str) -> State:
+        proxy_entity_id = entities.async_get_entity_id(platform, DOMAIN, proxy_id)
+        assert proxy_entity_id is not None
+        state = hass.states.get(proxy_entity_id)
+        assert state is not None
+        return state
+
+    disconnected = proxy_state(Platform.SENSOR, SENSOR_PROXY_ID)
+    assert disconnected.state == STATE_UNAVAILABLE
+    assert disconnected.attributes[ATTR_DEVICE_CLASS] == "power"
+    assert disconnected.attributes[ATTR_UNIT_OF_MEASUREMENT] == "W"
+    assert disconnected.attributes[ATTR_STATE_CLASS] == "measurement"
+    disconnected_binary = proxy_state(Platform.BINARY_SENSOR, BINARY_SENSOR_PROXY_ID)
+    assert disconnected_binary.state == STATE_UNAVAILABLE
+    assert disconnected_binary.attributes[ATTR_DEVICE_CLASS] == "running"
+
+    waiting = proxy_state(Platform.SENSOR, ENUM_SENSOR_PROXY_ID)
+    assert waiting.state == STATE_UNAVAILABLE
+    assert waiting.attributes[ATTR_UNIT_OF_MEASUREMENT] == "V"
+
+    hass.states.async_set(
+        voltage.entity_id,
+        "230.5",
+        {ATTR_DEVICE_CLASS: "voltage", ATTR_UNIT_OF_MEASUREMENT: "mV"},
+    )
+    await hass.async_block_till_done()
+    live = proxy_state(Platform.SENSOR, ENUM_SENSOR_PROXY_ID)
+    assert live.state == "230.5"
+    assert live.attributes[ATTR_UNIT_OF_MEASUREMENT] == "mV"
+    assert ATTR_STATE_CLASS not in live.attributes

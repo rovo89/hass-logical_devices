@@ -30,7 +30,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .backing_entity import BackingEntityResolver
+from .backing_entity import BackingEntityResolver, recorded_backing_attributes
 from .const import DOMAIN
 from .proxy_name import resolve_proxy_name
 
@@ -60,6 +60,8 @@ class LogicalDeviceNumber(NumberEntity):
 
     def __init__(self, hass: HomeAssistant, definition: ProxyDefinition) -> None:
         """Initialize a logical-device number."""
+        self._backing_hass = hass
+        self._definition = definition
         self._attr_name = resolve_proxy_name(hass, definition)
         self._attr_unique_id = definition.id
         self._attr_device_info = DeviceInfo(
@@ -169,9 +171,11 @@ class LogicalDeviceNumber(NumberEntity):
         return _finite_float(self._backing_attribute(name))
 
     def _backing_attribute(self, name: str) -> Any:
-        """Return an attribute from the current backing state."""
+        """Return a backing-state attribute, or its registry record without a state."""
         if self._backing_state is None:
-            return None
+            return recorded_backing_attributes(
+                self._backing_hass, self._definition
+            ).get(name)
         return self._backing_state.attributes.get(name)
 
 

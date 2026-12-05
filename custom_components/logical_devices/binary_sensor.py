@@ -16,7 +16,7 @@ from homeassistant.core import HomeAssistant, State, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .backing_entity import BackingEntityResolver
+from .backing_entity import BackingEntityResolver, recorded_backing_attributes
 from .const import DOMAIN
 from .proxy_name import resolve_proxy_name
 
@@ -46,6 +46,8 @@ class LogicalDeviceBinarySensor(BinarySensorEntity):
 
     def __init__(self, hass: HomeAssistant, definition: ProxyDefinition) -> None:
         """Initialize a logical-device binary sensor."""
+        self._backing_hass = hass
+        self._definition = definition
         self._attr_name = resolve_proxy_name(hass, definition)
         self._attr_unique_id = definition.id
         self._attr_device_info = DeviceInfo(
@@ -81,8 +83,11 @@ class LogicalDeviceBinarySensor(BinarySensorEntity):
     def device_class(self) -> BinarySensorDeviceClass | None:
         """Return a valid device class from the backing binary sensor."""
         if self._backing_state is None:
-            return None
-        value = self._backing_state.attributes.get(ATTR_DEVICE_CLASS)
+            value = recorded_backing_attributes(
+                self._backing_hass, self._definition
+            ).get(ATTR_DEVICE_CLASS)
+        else:
+            value = self._backing_state.attributes.get(ATTR_DEVICE_CLASS)
         if not isinstance(value, str):
             return None
         try:

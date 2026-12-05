@@ -1,8 +1,9 @@
 """Resolve and monitor backing entities for proxy entities."""
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Self
+from typing import TYPE_CHECKING, Any, Self
 
+from homeassistant.const import ATTR_DEVICE_CLASS, ATTR_UNIT_OF_MEASUREMENT
 from homeassistant.core import (
     CALLBACK_TYPE,
     Event,
@@ -51,6 +52,25 @@ def backing_registry_entry(
     if definition.backing_entity_registry_id is not None:
         return registry.async_get(definition.backing_entity_registry_id)
     return registry.async_get(definition.backing_entity_id)
+
+
+def recorded_backing_attributes(
+    hass: HomeAssistant, definition: ProxyDefinition
+) -> dict[str, Any]:
+    """Return the device class, unit, and capabilities recorded for a backing entity.
+
+    Entities keep these attributes while they are unavailable. A proxy without a
+    backing state uses the registry's record of its (last) backing entity, so it
+    keeps them too, also while it is disconnected.
+    """
+    if (entry := backing_registry_entry(hass, definition)) is None:
+        return {}
+    attributes = dict(entry.capabilities or {})
+    if (device_class := entry.device_class or entry.original_device_class) is not None:
+        attributes[ATTR_DEVICE_CLASS] = device_class
+    if entry.unit_of_measurement is not None:
+        attributes[ATTR_UNIT_OF_MEASUREMENT] = entry.unit_of_measurement
+    return attributes
 
 
 class BackingEntityResolver:
