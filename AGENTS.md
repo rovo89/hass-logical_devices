@@ -165,9 +165,25 @@ Out of scope for the MVP:
 - Use native selectors. Configure uses an entity selector for backing entities and
   shows area names in the Logical Device dropdown when available. Use Home
   Assistant's native device settings to change a Logical Device's area.
-- A dedicated management panel is deferred until the backend lifecycle is proven.
-- Keep managers independent of the temporary options-flow UI so a future WebSocket
-  API and panel can replace it cleanly.
+- Decision for the rovo89 fork: it adds an admin-only sidebar panel
+  (`/logical-devices`) at the owner's request, for the day-to-day management of
+  Logical Devices, Proxy Entities, and their bindings, for example moving a role
+  between smart plugs each season. The upstream project keeps the dedicated panel
+  deferred. The Configure options flow stays as the fallback; do not remove it.
+- The panel talks to the backend only through the `logical_devices/*` WebSocket
+  commands, which are admin-only. Names, areas, states, and icons come from Home
+  Assistant itself: the panel renames and moves Logical Devices and edits Proxy
+  Entities through Home Assistant's own registry commands.
+- Keep managers independent of the UI. The options flow and the WebSocket API both
+  call the same manager operations and the same backing entity rules in
+  `backing_validation.py`; never copy those rules into a UI layer.
+- Batch operations (a Logical Device with its Proxy Entities, several bindings at
+  once) validate everything first, save once, and either apply completely or not at
+  all. Every save notifies WebSocket subscribers, and so does every finished reload
+  of the config entry that follows a change.
+- The panel stays registered across a reload of the config entry. Home Assistant's
+  frontend leaves a panel that disappears, so removal waits until the entry stays
+  unloaded.
 - Keep Logical Device names, areas, and descriptive metadata in Home Assistant's
   device registry. The Configure flow may edit manufacturer, model, model ID,
   hardware version, software version, and serial number.
@@ -230,6 +246,20 @@ Implemented:
   for running totals sharing one backing counter
 - Native proxy-deletion options flow with persistent, entity-registry, and runtime
   cleanup that preserves backing entities and parent logical devices
+- Shared backing entity rules (`backing_validation.py`) that the options flow and the
+  WebSocket API both apply: supported domain, existing entity, no proxy-to-proxy
+  mapping, same platform on rebinding, and the running-total checks
+- Batch manager operations: create a Logical Device with its Proxy Entities, create
+  several proxies, create proxies unbound, and apply several bindings at once. Each
+  validates everything first, saves once, and is atomic. Every save is announced
+  through the dispatcher.
+- Admin-only `logical_devices/*` WebSocket API (`websocket_api.py`) for listing,
+  creating, binding, unbinding, and deleting Logical Devices and Proxy Entities, with
+  a bind preview that suggests matching entities of another backing device and a
+  subscription that reports every change and every finished reload
+- Admin-only sidebar panel `logical-devices`, registered with the config entry and
+  kept across reloads, with its static files below `/logical_devices/frontend`. The
+  bundled frontend is a placeholder until the panel's frontend replaces it.
 - Radio-based initial Configure form that separates Logical Device creation from
   modification, followed by area-qualified Logical Device selection and
   device-scoped detail editing or proxy creation and modification, Proxy Entity
@@ -269,6 +299,8 @@ findings from Barbie as small regression-tested commits.
 custom_components/logical_devices/
   __init__.py       Config-entry setup and unload
   backing_entity.py Registry-aware backing resolution and event subscriptions
+  backing_validation.py Backing entity rules shared by the flow and the WebSocket API
+  bind_preview.py   Entity suggestions when a Logical Device moves to a backing device
   binary_sensor.py  Live binary-sensor proxy platform
   button.py         Live button proxy platform and press forwarding
   climate.py        Live climate proxy platform and command forwarding
@@ -278,30 +310,38 @@ custom_components/logical_devices/
   const.py          Integration constants
   diagnostics.py    Redacted config-entry structural diagnostics
   fan.py            Live fan proxy platform and command forwarding
+  frontend/         Static files of the admin panel (committed bundle)
   light.py          Live light proxy platform and command forwarding
   manager.py        Logical-device, device-metadata, and proxy-definition lifecycle
   models.py         Strict persistent models and validation
   number.py         Live number proxy platform and command forwarding
+  panel.py          Admin sidebar panel and static path registration
   proxy_name.py     Home Assistant-native initial proxy naming
   select.py         Live select proxy platform and command forwarding
   running_total.py  Running-total accounting for cumulative sensor proxies
   sensor.py         Live sensor proxy platform and running-total sensor proxies
   switch.py         Live switch proxy platform and command forwarding
+  websocket_api.py  Admin-only logical_devices/* commands for the panel
   manifest.json     Home Assistant integration manifest
   strings.json      Source UI strings
   translations/     Localized UI strings
 tests/
   conftest.py        Official Home Assistant pytest harness configuration
   test_runtime.py    Home Assistant runtime tests for the four initial platforms
+  plugs.py           Tasmota-like smart plugs as backing devices for tests
+  test_backing_validation.py  Backing entity rules shared by flow and WebSocket API
+  test_bind_preview.py        Entity suggestions for moving to a backing device
   test_button.py     Runtime button press, rename, and rebind tests
   test_climate.py    Runtime climate command, conversion, and rebind tests
   test_cover.py      Runtime cover command and capability rebind tests
   test_fan.py        Runtime fan command and capability rebind tests
   test_light.py      Runtime light command and capability rebind tests
   test_management_flow.py  End-to-end Configure flow and live proxy lifecycle test
+  test_panel.py      Panel registration, reload survival, removal, and static files
   test_running_total.py    Running-total accounting, readings, and units
   test_running_total_flow.py  End-to-end running totals across bindings and restarts
   test_select.py     Runtime select choice, command, and rebind tests
+  test_websocket_api.py  Admin-only WebSocket API against a live config entry
   test_*.py          Focused unit and lifecycle tests
 flake.nix            Canonical development shell and Nix checks
 flake.lock           Locked Nix inputs
@@ -430,7 +470,9 @@ a choice that would materially change any of these agreed decisions:
 
 - Multiple config entries instead of the singleton model
 - Proxy-to-proxy mappings in the MVP
-- A custom panel before the native-flow backend is proven
+- Removing the options flow, or letting the panel bypass the manager or the shared
+  backing entity rules (the rovo89 fork has the owner's go for an admin panel; the
+  upstream project does not)
 - YAML configuration
 - Multiple backing entities per proxy
 - A separate database or external service

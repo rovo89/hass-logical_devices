@@ -23,6 +23,36 @@ if TYPE_CHECKING:
 type StateUpdateCallback = Callable[[State | None], None]
 
 
+def resolve_backing_entity_id(
+    hass: HomeAssistant,
+    *,
+    entity_registry_id: str | None,
+    fallback_entity_id: str | None,
+) -> str | None:
+    """Resolve a backing reference to its current entity ID.
+
+    A registry identity resolves through the entity registry and yields None once
+    it no longer exists. Without one, the entity ID itself is the binding.
+    """
+    if entity_registry_id is None:
+        return fallback_entity_id
+    registry_entry = er.async_get(hass).async_get(entity_registry_id)
+    return registry_entry.entity_id if registry_entry is not None else None
+
+
+def backing_registry_entry(
+    hass: HomeAssistant, definition: ProxyDefinition
+) -> er.RegistryEntry | None:
+    """Return the registry entry of a proxy's stored backing entity, if any.
+
+    This is also the proxy's last backing entity while it is disconnected.
+    """
+    registry = er.async_get(hass)
+    if definition.backing_entity_registry_id is not None:
+        return registry.async_get(definition.backing_entity_registry_id)
+    return registry.async_get(definition.backing_entity_id)
+
+
 class BackingEntityResolver:
     """Resolve a backing entity and maintain its event subscriptions."""
 
@@ -162,10 +192,11 @@ class BackingEntityResolver:
     @callback
     def _resolve_entity_id(self) -> str | None:
         """Resolve the registry identity, or use an entity-ID-only binding."""
-        if self._entity_registry_id is None:
-            return self._fallback_entity_id
-        registry_entry = er.async_get(self._hass).async_get(self._entity_registry_id)
-        return registry_entry.entity_id if registry_entry is not None else None
+        return resolve_backing_entity_id(
+            self._hass,
+            entity_registry_id=self._entity_registry_id,
+            fallback_entity_id=self._fallback_entity_id,
+        )
 
     @callback
     def _async_remove_listeners(self) -> None:

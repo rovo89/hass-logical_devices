@@ -3,12 +3,23 @@
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.typing import ConfigType
 
-from .const import DOMAIN
+from .const import DOMAIN, SIGNAL_UPDATED
 from .manager import LogicalDeviceManager
+from .panel import (
+    async_register_panel,
+    async_register_static_path,
+    async_schedule_panel_removal,
+)
+from .websocket_api import async_register_commands
 
 type LogicalDevicesConfigEntry = ConfigEntry[LogicalDeviceManager]
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 PLATFORMS: tuple[Platform, ...] = (
     Platform.BINARY_SENSOR,
@@ -22,6 +33,13 @@ PLATFORMS: tuple[Platform, ...] = (
     Platform.SENSOR,
     Platform.SWITCH,
 )
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register what exists once per run: the WebSocket API and the panel files."""
+    async_register_commands(hass)
+    await async_register_static_path(hass)
+    return True
 
 
 async def async_setup_entry(
@@ -38,6 +56,9 @@ async def async_setup_entry(
     finally:
         if not setup_complete:
             object.__delattr__(entry, "runtime_data")
+    await async_register_panel(hass)
+    # Tell subscribers that a reload is done, so they can fetch the new entity IDs.
+    async_dispatcher_send(hass, SIGNAL_UPDATED)
     return True
 
 
@@ -45,7 +66,10 @@ async def async_unload_entry(
     hass: HomeAssistant, entry: LogicalDevicesConfigEntry
 ) -> bool:
     """Unload Logical Devices."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        return False
+    async_schedule_panel_removal(hass, entry)
+    return True
 
 
 async def async_remove_config_entry_device(

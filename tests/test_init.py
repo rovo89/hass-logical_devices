@@ -2,12 +2,13 @@
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
-from unittest.mock import patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from custom_components.logical_devices import (
     PLATFORMS,
@@ -16,7 +17,7 @@ from custom_components.logical_devices import (
     async_setup_entry,
     async_unload_entry,
 )
-from custom_components.logical_devices.const import DOMAIN
+from custom_components.logical_devices.const import DOMAIN, SIGNAL_UPDATED
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -109,9 +110,12 @@ async def test_setup_loads_manager_and_forwards_all_platforms(tmp_path: Path) ->
     raw_entry = FakeEntry()
     entry = cast("LogicalDevicesConfigEntry", raw_entry)
 
-    with patch(
-        "custom_components.logical_devices.LogicalDeviceManager",
-        FakeManager,
+    with (
+        patch(
+            "custom_components.logical_devices.LogicalDeviceManager",
+            FakeManager,
+        ),
+        patch("custom_components.logical_devices.async_register_panel"),
     ):
         result = await async_setup_entry(hass, entry)
 
@@ -124,6 +128,39 @@ async def test_setup_loads_manager_and_forwards_all_platforms(tmp_path: Path) ->
     assert config_entries.forwarded == [(raw_entry, PLATFORMS)]
 
 
+async def test_setup_registers_the_panel_and_announces_the_finished_setup(
+    tmp_path: Path,
+) -> None:
+    """The panel exists once the platforms are set up, then subscribers hear it."""
+    config_entries = FakeConfigEntries()
+    hass = _hass(tmp_path, config_entries)
+    entry = cast("LogicalDevicesConfigEntry", FakeEntry())
+    events: list[str] = []
+
+    @callback
+    def record_signal() -> None:
+        events.append("signal")
+
+    async_dispatcher_connect(hass, SIGNAL_UPDATED, record_signal)
+    register_panel = AsyncMock(
+        side_effect=lambda _hass: events.append(
+            f"panel after {len(config_entries.forwarded)} forward"
+        )
+    )
+
+    with (
+        patch(
+            "custom_components.logical_devices.LogicalDeviceManager",
+            FakeManager,
+        ),
+        patch("custom_components.logical_devices.async_register_panel", register_panel),
+    ):
+        await async_setup_entry(hass, entry)
+
+    register_panel.assert_awaited_once_with(hass)
+    assert events == ["panel after 1 forward", "signal"]
+
+
 async def test_setup_failure_clears_partial_runtime_data(tmp_path: Path) -> None:
     """A platform setup failure does not leave a partial runtime manager attached."""
     config_entries = FakeConfigEntries(setup_error=RuntimeError("setup failed"))
@@ -131,16 +168,19 @@ async def test_setup_failure_clears_partial_runtime_data(tmp_path: Path) -> None
     raw_entry = FakeEntry()
     entry = cast("LogicalDevicesConfigEntry", raw_entry)
 
+    register_panel = AsyncMock()
     with (
         patch(
             "custom_components.logical_devices.LogicalDeviceManager",
             FakeManager,
         ),
+        patch("custom_components.logical_devices.async_register_panel", register_panel),
         pytest.raises(RuntimeError, match="setup failed"),
     ):
         await async_setup_entry(hass, entry)
 
     assert not hasattr(raw_entry, "runtime_data")
+    register_panel.assert_not_awaited()
 
 
 async def test_native_device_removal_deletes_logical_device(tmp_path: Path) -> None:
@@ -192,7 +232,15 @@ async def test_unload_returns_platform_unload_result(
     hass = _hass(tmp_path, config_entries)
     raw_entry = FakeEntry()
     entry = cast("LogicalDevicesConfigEntry", raw_entry)
-    result = await async_unload_entry(hass, entry)
+    schedule_panel_removal = Mock()
+
+    with patch(
+        "custom_components.logical_devices.async_schedule_panel_removal",
+        schedule_panel_removal,
+    ):
+        result = await async_unload_entry(hass, entry)
 
     assert result is unload_result
     assert config_entries.unloaded == [(raw_entry, PLATFORMS)]
+    # A panel stays while the platforms could not be unloaded.
+    assert schedule_panel_removal.call_count == int(unload_result)

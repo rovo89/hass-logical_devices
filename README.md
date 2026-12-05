@@ -13,8 +13,9 @@ existing Home Assistant entities.
 
 > [!NOTE]
 > This is the rovo89 fork. On top of upstream 0.9.0 it adds disconnecting a proxy
-> from its backing entity and opt-in running totals for cumulative sensor proxies.
-> Install it with Marketplace **Add from link** using
+> from its backing entity, opt-in running totals for cumulative sensor proxies, and
+> a WebSocket API with an admin-only sidebar panel for managing Logical Devices
+> (the Configure flow stays). Install it with Marketplace **Add from link** using
 > `https://github.com/rovo89/hass-logical_devices`.
 
 > [!WARNING]
@@ -286,6 +287,13 @@ Implemented:
 - Native proxy-deletion confirmation form with persistent and entity-registry
   cleanup and a scheduled config-entry reload. The backing entity and parent
   Logical Device are preserved.
+- Admin-only `logical_devices/*` WebSocket API and sidebar panel for the rovo89
+  fork: create a Logical Device with its proxies in one step (connected, created
+  disconnected, or with a running total), connect a Logical Device to another backing
+  device with suggested entity matches, disconnect it, and delete proxies and
+  Logical Devices. Batches are validated first and applied completely or not at all.
+  The Configure flow applies the same backing entity rules and stays as a fallback.
+  The bundled panel is a placeholder until its frontend lands.
 - Radio-based initial Configure form that separates Logical Device creation from
   modification, followed by area-qualified Logical Device selection and
   device-scoped detail editing or proxy creation and modification, Proxy Entity
@@ -487,9 +495,10 @@ backing sources. The versioned Home Assistant `Store` persists logical-device
 identities and proxy backing relationships, while Home Assistant's device and entity
 registries remain authoritative for names, areas, and other native metadata.
 
-The initial UI uses native Home Assistant config and options flows. A dedicated panel
-may be added later, after the runtime lifecycle is proven, without replacing the
-backend managers.
+The initial UI uses native Home Assistant config and options flows. The rovo89 fork
+adds an admin-only sidebar panel that talks to the managers through an admin-only
+WebSocket API, without replacing the options flow. Both apply the same backing
+entity rules.
 
 For the complete engineering invariants and agent workflow, see
 [AGENTS.md](AGENTS.md).

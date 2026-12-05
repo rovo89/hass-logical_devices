@@ -1049,6 +1049,15 @@ wheels = [
 ]
 
 [[package]]
+name = "home-assistant-frontend"
+version = "20261125.4"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/f8/c6/3d1711da7d766163cd0407e5228fa0f92039ef1b2c22c1efef936184954a/home_assistant_frontend-20261125.4.tar.gz", hash = "sha256:a483dfd3f8699a57607e2e6148b9f217ecc8496ac87d43a51dcff3f4c21f1bf1", size = 118115859, upload-time = "2026-12-02T13:02:19.218Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/6c/fc/42fe9c4f334987da8fb93eae1330c01b67c6a82e80ff542426e20b8118eb/home_assistant_frontend-20261125.4-py3-none-any.whl", hash = "sha256:ba8da715c1a4bb38c269f99c4a715c44806c8c07d1d74a375d5c63456e3d0e28", size = 118924377, upload-time = "2026-12-02T13:02:12.553Z" },
+]
+
+[[package]]
 name = "homeassistant"
 version = "2026.12.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1290,6 +1299,7 @@ source = { virtual = "." }
 
 [package.dev-dependencies]
 dev = [
+    { name = "home-assistant-frontend" },
     { name = "homeassistant" },
     { name = "mypy" },
     { name = "pytest" },
@@ -1303,6 +1313,7 @@ dev = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "home-assistant-frontend", specifier = "==20261125.4" },
     { name = "homeassistant", specifier = "==2026.12.0" },
     { name = "mypy", specifier = ">=1.18.2" },
     { name = "pytest", specifier = ">=8.4.2" },

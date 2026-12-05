@@ -7,6 +7,10 @@ INTEGRATION_NAME: Final = "Logical Devices"
 MANUFACTURER: Final = "Logical Devices"
 MODEL: Final = "Logical Device"
 
+# Sent through Home Assistant's dispatcher after every saved definition change and
+# after a config entry reload has finished.
+SIGNAL_UPDATED: Final = f"{DOMAIN}_updated"
+
 CONF_ACTION: Final = "action"
 CONF_BACKING_ENTITY_ID: Final = "backing_entity_id"
 CONF_DEVICE_ID: Final = "device_id"

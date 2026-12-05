@@ -1,14 +1,19 @@
 """Config and management flows for Logical Devices."""
 
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import probatio
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigFlowResult
 from homeassistant.core import callback
-from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
+from .backing_validation import (
+    SUPPORTED_PROXY_DOMAINS,
+    BackingValidationError,
+    validate_new_proxy,
+    validate_rebind,
+)
 from .const import (
     ACTION_CREATE,
     ACTION_CREATE_PROXY,
@@ -34,23 +39,6 @@ from .const import (
     MODEL,
 )
 from .manager import LogicalDeviceDetails
-from .running_total import cumulative_unit, units_compatible
-
-if TYPE_CHECKING:
-    from .models import ProxyPlatform
-
-SUPPORTED_PROXY_DOMAINS: tuple[ProxyPlatform, ...] = (
-    "binary_sensor",
-    "button",
-    "climate",
-    "cover",
-    "fan",
-    "light",
-    "number",
-    "select",
-    "sensor",
-    "switch",
-)
 
 
 class LogicalDevicesConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -296,35 +284,21 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
             return await self.async_step_init()
         errors: dict[str, str] = {}
         if user_input is not None:
-            backing_entity_id = user_input[CONF_BACKING_ENTITY_ID]
-            running_total = bool(user_input.get(CONF_RUNNING_TOTAL, False))
-            platform = self._proxy_platform(backing_entity_id)
-            registry_entry = er.async_get(self.hass).async_get(backing_entity_id)
-            running_total_unit = (
-                cumulative_unit(self.hass, backing_entity_id)
-                if running_total and platform == "sensor"
-                else None
-            )
-            if (
-                platform is None
-                or (
-                    registry_entry is None
-                    and self.hass.states.get(backing_entity_id) is None
+            try:
+                new_proxy = validate_new_proxy(
+                    self.hass,
+                    user_input[CONF_BACKING_ENTITY_ID],
+                    running_total=bool(user_input.get(CONF_RUNNING_TOTAL, False)),
                 )
-                or (registry_entry is not None and registry_entry.platform == DOMAIN)
-            ):
-                errors["base"] = "invalid_backing_entity"
-            elif running_total and running_total_unit is None:
-                errors["base"] = "invalid_running_total_backing"
+            except BackingValidationError as error:
+                errors["base"] = error.code
             else:
                 await self.config_entry.runtime_data.async_create_proxy(
                     self._logical_device_id,
-                    platform=platform,
-                    backing_entity_id=backing_entity_id,
-                    backing_entity_registry_id=(
-                        registry_entry.id if registry_entry is not None else None
-                    ),
-                    running_total_unit=running_total_unit,
+                    platform=new_proxy.platform,
+                    backing_entity_id=new_proxy.backing.entity_id,
+                    backing_entity_registry_id=new_proxy.backing.registry_id,
+                    running_total_unit=new_proxy.running_total_unit,
                 )
                 self.hass.config_entries.async_schedule_reload(
                     self.config_entry.entry_id
@@ -449,28 +423,17 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
         proxy = manager.get_proxy(self._rebind_proxy_id)
         errors: dict[str, str] = {}
         if user_input is not None:
-            backing_entity_id = user_input[CONF_BACKING_ENTITY_ID]
-            registry_entry = er.async_get(self.hass).async_get(backing_entity_id)
-            if (
-                self._proxy_platform(backing_entity_id) != proxy.platform
-                or (
-                    registry_entry is None
-                    and self.hass.states.get(backing_entity_id) is None
+            try:
+                backing = validate_rebind(
+                    self.hass, proxy, user_input[CONF_BACKING_ENTITY_ID]
                 )
-                or (registry_entry is not None and registry_entry.platform == DOMAIN)
-            ):
-                errors["base"] = "invalid_backing_entity"
-            elif proxy.running_total_unit is not None and not self._can_run_total(
-                backing_entity_id, proxy.running_total_unit
-            ):
-                errors["base"] = "invalid_running_total_backing"
+            except BackingValidationError as error:
+                errors["base"] = error.code
             else:
                 await manager.async_rebind_proxy(
                     proxy.id,
-                    backing_entity_id=backing_entity_id,
-                    backing_entity_registry_id=(
-                        registry_entry.id if registry_entry is not None else None
-                    ),
+                    backing_entity_id=backing.entity_id,
+                    backing_entity_registry_id=backing.registry_id,
                 )
                 self.hass.config_entries.async_schedule_reload(
                     self.config_entry.entry_id
@@ -550,17 +513,3 @@ class LogicalDevicesOptionsFlow(config_entries.OptionsFlow):
                 f"{name} ({area_name})" if area_name is not None else name
             )
         return labels
-
-    def _can_run_total(self, entity_id: str, unit: str) -> bool:
-        """Return whether a running total in unit can continue from entity_id."""
-        backing_unit = cumulative_unit(self.hass, entity_id)
-        return backing_unit is not None and units_compatible(backing_unit, unit)
-
-    @staticmethod
-    def _proxy_platform(entity_id: str) -> ProxyPlatform | None:
-        """Return the supported proxy platform for an entity ID."""
-        domain = entity_id.partition(".")[0]
-        for platform in SUPPORTED_PROXY_DOMAINS:
-            if domain == platform:
-                return platform
-        return None

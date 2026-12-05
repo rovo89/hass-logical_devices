@@ -7,6 +7,7 @@ dependencies = []
 
 [dependency-groups]
 dev = [
+  "home-assistant-frontend==20261125.4",
   "homeassistant==2026.12.0",
   "mypy>=1.18.2",
   "pytest>=8.4.2",
@@ -22,6 +23,11 @@ addopts = "-p no:pytest_homeassistant -p pytest_homeassistant.bootstrap"
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+filterwarnings = [
+  # Raised by Home Assistant's own HTTP server, which the admin panel's tests start.
+  "ignore:It is recommended to use web.AppKey instances for keys:aiohttp.web_exceptions.NotAppKeyWarning",
+  "ignore:It is recommended to use web.RequestKey instances for keys:aiohttp.web_exceptions.NotAppKeyWarning",
+]
 
 [tool.mypy]
 python_version = "3.14"

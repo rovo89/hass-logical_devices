@@ -17,6 +17,18 @@ def test_integration_is_not_classified_as_a_helper() -> None:
     assert manifest["integration_type"] == "hub"
 
 
+def test_manifest_declares_the_integrations_used_by_the_admin_panel() -> None:
+    """The panel, its static files, and its commands need these integrations."""
+    manifest = json.loads((INTEGRATION_PATH / "manifest.json").read_text())
+
+    assert set(manifest["dependencies"]) == {
+        "frontend",
+        "http",
+        "panel_custom",
+        "websocket_api",
+    }
+
+
 def test_brand_icons_have_required_dimensions_and_transparency() -> None:
     """Brand icons use Home Assistant's required square transparent PNG format."""
     expected_sizes = {

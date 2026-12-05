@@ -4,24 +4,32 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 from unittest.mock import Mock, call, patch
 
-from homeassistant.core import HomeAssistant
+import pytest
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.logical_devices.const import DOMAIN
+from custom_components.logical_devices.const import DOMAIN, SIGNAL_UPDATED
 from custom_components.logical_devices.manager import (
+    BackingRef,
     LogicalDeviceDetails,
     LogicalDeviceManager,
+    NewProxy,
 )
 from custom_components.logical_devices.models import (
     IntegrationData,
+    InvalidStoredDataError,
     LogicalDevice,
     ProxyDefinition,
 )
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+    from custom_components.logical_devices.models import ProxyPlatform
 
 
 @dataclass
@@ -715,3 +723,292 @@ async def test_create_running_total_proxy_stores_its_unit(tmp_path: Path) -> Non
     assert proxy.binding_generation == 0
     assert manager.proxies == (proxy,)
     assert store.saved[-1]["proxies"] == [proxy.as_dict()]
+
+
+# Creating the device, creating, rebinding, and disconnecting a proxy, a batch of
+# bindings, and deleting the proxy and the device save once each.
+SAVES = 7
+
+
+def _new_proxy(
+    platform: ProxyPlatform = "sensor",
+    entity_id: str | None = None,
+    **kwargs: Any,
+) -> NewProxy:
+    """Create a proxy to create, backed by a registry entity of the platform."""
+    entity_id = entity_id or f"{platform}.source"
+    return NewProxy(
+        platform=platform,
+        backing=BackingRef(entity_id, f"registry-{entity_id}"),
+        **kwargs,
+    )
+
+
+def _manager_with(
+    hass: HomeAssistant,
+    store: FakeStore,
+    *,
+    proxies: tuple[ProxyDefinition, ...] = (),
+) -> tuple[LogicalDeviceManager, LogicalDevice]:
+    """Create a manager that holds one logical device and the given proxies."""
+    manager = LogicalDeviceManager(hass, "config-entry-id")
+    logical_device = LogicalDevice("device-id")
+    object.__setattr__(
+        manager,
+        "_data",
+        IntegrationData(logical_devices=(logical_device,), proxies=proxies),
+    )
+    object.__setattr__(manager, "_store", store)
+    return manager, logical_device
+
+
+async def test_create_proxy_can_start_disconnected(tmp_path: Path) -> None:
+    """A proxy created unbound keeps its backing entity as a template."""
+    hass = _hass(tmp_path)
+    store = FakeStore()
+    manager, logical_device = _manager_with(hass, store)
+
+    proxy = await manager.async_create_proxy(
+        logical_device.id,
+        platform="sensor",
+        backing_entity_id="sensor.meter",
+        backing_entity_registry_id="registry-id",
+        running_total_unit="kWh",
+        bound=False,
+    )
+
+    assert proxy.bound is False
+    assert proxy.binding_generation == 0
+    assert (proxy.backing_entity_id, proxy.backing_entity_registry_id) == (
+        "sensor.meter",
+        "registry-id",
+    )
+    assert proxy.running_total_unit == "kWh"
+    assert store.saved[-1]["proxies"] == [proxy.as_dict()]
+
+
+async def test_create_proxies_persists_all_proxies_with_one_save(
+    tmp_path: Path,
+) -> None:
+    """Several proxies, bound or not, are created by a single save."""
+    hass = _hass(tmp_path)
+    store = FakeStore()
+    manager, logical_device = _manager_with(hass, store)
+
+    created = await manager.async_create_proxies(
+        logical_device.id,
+        [
+            _new_proxy("switch"),
+            _new_proxy("sensor", bound=False),
+            _new_proxy("sensor", "sensor.meter", running_total_unit="kWh"),
+        ],
+    )
+
+    assert [(p.platform, p.bound, p.running_total) for p in created] == [
+        ("switch", True, False),
+        ("sensor", False, False),
+        ("sensor", True, True),
+    ]
+    assert len({proxy.id for proxy in created}) == len(created)
+    assert {proxy.logical_device_id for proxy in created} == {logical_device.id}
+    assert manager.proxies == created
+    assert len(store.saved) == 1
+    assert store.saved[0]["proxies"] == [proxy.as_dict() for proxy in created]
+
+
+async def test_create_proxies_changes_nothing_when_one_is_invalid(
+    tmp_path: Path,
+) -> None:
+    """A batch is created completely or not at all."""
+    hass = _hass(tmp_path)
+    store = FakeStore()
+    manager, logical_device = _manager_with(hass, store)
+    mismatch = NewProxy(platform="switch", backing=BackingRef("sensor.source"))
+
+    with pytest.raises(InvalidStoredDataError):
+        await manager.async_create_proxies(
+            logical_device.id, [_new_proxy("switch"), mismatch]
+        )
+    with pytest.raises(KeyError):
+        await manager.async_create_proxies("unknown", [_new_proxy("switch")])
+
+    assert manager.proxies == ()
+    assert store.saved == []
+    assert await manager.async_create_proxies(logical_device.id, []) == ()
+    assert store.saved == []
+
+
+async def test_create_with_proxies_saves_once_and_uses_the_user_name_and_area(
+    hass: HomeAssistant,
+) -> None:
+    """A device with its first proxies is persisted at once, named in the registry."""
+    entry = MockConfigEntry(domain=DOMAIN)
+    entry.add_to_hass(hass)
+    area = ar.async_get(hass).async_create("Garten")
+    manager = LogicalDeviceManager(hass, entry.entry_id)
+    store = FakeStore()
+    object.__setattr__(manager, "_store", store)
+
+    logical_device = await manager.async_create(
+        name="Herrnhuter Stern",
+        area_id=area.id,
+        proxies=[_new_proxy("switch"), _new_proxy("sensor", bound=False)],
+    )
+
+    assert len(store.saved) == 1
+    assert [proxy.logical_device_id for proxy in manager.proxies] == [
+        logical_device.id
+    ] * 2
+    device_id = manager.get_device_id(logical_device.id)
+    assert device_id is not None
+    registered = dr.async_get(hass).async_get(device_id)
+    assert registered is not None
+    # The integration's own name stays, the user's name is layered on top.
+    assert (registered.name, registered.name_by_user) == (
+        "Logical Device",
+        "Herrnhuter Stern",
+    )
+    assert registered.area_id == area.id
+    assert manager.get_name(logical_device.id) == "Herrnhuter Stern"
+    assert manager.get_area_name(logical_device.id) == "Garten"
+    with pytest.raises(KeyError):
+        manager.get_device_id("unknown")
+
+
+async def test_create_with_an_invalid_proxy_creates_no_logical_device(
+    tmp_path: Path,
+) -> None:
+    """The logical device is not created when one of its proxies is invalid."""
+    hass = _hass(tmp_path)
+    manager = LogicalDeviceManager(hass, "config-entry-id")
+    store = FakeStore()
+    object.__setattr__(manager, "_store", store)
+    mismatch = NewProxy(platform="switch", backing=BackingRef("sensor.source"))
+
+    with pytest.raises(InvalidStoredDataError):
+        await manager.async_create(proxies=[mismatch])
+
+    assert manager.logical_devices == ()
+    assert store.saved == []
+
+
+async def test_apply_bindings_changes_several_proxies_with_one_save(
+    tmp_path: Path,
+) -> None:
+    """Connecting, changing, and disconnecting happen in a single save."""
+    hass = _hass(tmp_path)
+    store = FakeStore()
+    connected = _proxy("connected", "device-id", "switch")
+    moved = _proxy("moved", "device-id", "sensor")
+    disconnected = ProxyDefinition.from_dict(
+        {**_proxy("disconnected", "device-id", "sensor").as_dict(), "bound": False}
+    )
+    untouched = _proxy("untouched", "device-id", "switch")
+    manager, _ = _manager_with(
+        hass, store, proxies=(connected, moved, disconnected, untouched)
+    )
+
+    changed = await manager.async_apply_bindings(
+        {
+            "moved": BackingRef("sensor.other", "other-registry-id"),
+            "connected": None,
+            "disconnected": BackingRef("sensor.again"),
+        }
+    )
+
+    assert [proxy.id for proxy in changed] == ["moved", "connected", "disconnected"]
+    assert len(store.saved) == 1
+    connected_now, moved_now, disconnected_now, untouched_now = manager.proxies
+    assert (moved_now.backing_entity_id, moved_now.backing_entity_registry_id) == (
+        "sensor.other",
+        "other-registry-id",
+    )
+    assert (moved_now.bound, moved_now.binding_generation) == (True, 1)
+    assert (connected_now.bound, connected_now.binding_generation) == (False, 1)
+    assert connected_now.backing_entity_id == connected.backing_entity_id
+    assert (disconnected_now.bound, disconnected_now.binding_generation) == (True, 1)
+    assert disconnected_now.backing_entity_registry_id is None
+    assert untouched_now == untouched
+    assert store.saved[0]["proxies"] == [proxy.as_dict() for proxy in manager.proxies]
+
+
+async def test_apply_bindings_changes_nothing_when_one_binding_is_invalid(
+    tmp_path: Path,
+) -> None:
+    """A batch with an unknown proxy or an unfit backing entity changes nothing."""
+    hass = _hass(tmp_path)
+    store = FakeStore()
+    switch = _proxy("switch-proxy", "device-id", "switch")
+    sensor = _proxy("sensor-proxy", "device-id", "sensor")
+    manager, _ = _manager_with(hass, store, proxies=(switch, sensor))
+
+    with pytest.raises(KeyError):
+        await manager.async_apply_bindings(
+            {"switch-proxy": BackingRef("switch.other"), "unknown": None}
+        )
+    with pytest.raises(InvalidStoredDataError):
+        await manager.async_apply_bindings(
+            {
+                "switch-proxy": BackingRef("switch.other"),
+                "sensor-proxy": BackingRef("switch.wrong_platform"),
+            }
+        )
+
+    assert manager.proxies == (switch, sensor)
+    assert store.saved == []
+
+
+async def test_apply_bindings_without_changes_does_not_save(tmp_path: Path) -> None:
+    """Disconnecting disconnected proxies and an empty batch are no changes."""
+    hass = _hass(tmp_path)
+    store = FakeStore()
+    disconnected = ProxyDefinition.from_dict(
+        {**_proxy("proxy-id", "device-id", "switch").as_dict(), "bound": False}
+    )
+    manager, _ = _manager_with(hass, store, proxies=(disconnected,))
+
+    assert await manager.async_apply_bindings({"proxy-id": None}) == ()
+    assert await manager.async_apply_bindings({}) == ()
+
+    assert store.saved == []
+    assert manager.proxies == (disconnected,)
+
+
+async def test_every_save_notifies_subscribers_once(hass: HomeAssistant) -> None:
+    """Subscribers hear about each saved change, and a batch counts as one."""
+    entry = MockConfigEntry(domain=DOMAIN)
+    entry.add_to_hass(hass)
+    manager = LogicalDeviceManager(hass, entry.entry_id)
+    store = FakeStore()
+    object.__setattr__(manager, "_store", store)
+    updates: list[int] = []
+
+    @callback
+    def record() -> None:
+        updates.append(len(store.saved))
+
+    async_dispatcher_connect(hass, SIGNAL_UPDATED, record)
+
+    with patch.object(hass.config_entries, "async_schedule_reload"):
+        logical_device = await manager.async_create(proxies=[_new_proxy("switch")])
+        proxy = await manager.async_create_proxy(
+            logical_device.id,
+            platform="switch",
+            backing_entity_id="switch.second",
+            backing_entity_registry_id=None,
+        )
+        await manager.async_rebind_proxy(
+            proxy.id, backing_entity_id="switch.third", backing_entity_registry_id=None
+        )
+        await manager.async_unbind_proxy(proxy.id)
+        await manager.async_unbind_proxy(proxy.id)  # Nothing changes, nothing is saved.
+        await manager.async_apply_bindings(
+            {proxy.id: BackingRef("switch.fourth"), manager.proxies[0].id: None}
+        )
+        await manager.async_delete_proxy(proxy.id)
+        await manager.async_delete(logical_device.id)
+    await hass.async_block_till_done()
+
+    # One notification per save, sent after the data was written.
+    assert len(store.saved) == SAVES
+    assert updates == list(range(1, SAVES + 1))
