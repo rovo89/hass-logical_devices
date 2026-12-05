@@ -8,3 +8,5 @@ result
 __pycache__/
 *.py[cod]
 .direnv
+
+frontend/node_modules/
