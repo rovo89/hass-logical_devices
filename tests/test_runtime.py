@@ -679,3 +679,55 @@ async def test_proxies_without_backing_state_keep_recorded_metadata(
     assert live.state == "230.5"
     assert live.attributes[ATTR_UNIT_OF_MEASUREMENT] == "mV"
     assert ATTR_STATE_CLASS not in live.attributes
+
+
+async def test_unknown_numeric_backing_state_is_unknown(hass: HomeAssistant) -> None:
+    """A numeric backing sensor without a value yet makes the proxy unknown.
+
+    Passing the text "unknown" on as the value of a numeric sensor fails.
+    """
+    attributes = {
+        ATTR_DEVICE_CLASS: "power",
+        ATTR_STATE_CLASS: "measurement",
+        ATTR_UNIT_OF_MEASUREMENT: "W",
+    }
+    hass.states.async_set("sensor.backing_power", "12", attributes)
+    persisted = IntegrationData(
+        logical_devices=(LogicalDevice(id=LOGICAL_DEVICE_ID),),
+        proxies=(
+            ProxyDefinition(
+                id=SENSOR_PROXY_ID,
+                logical_device_id=LOGICAL_DEVICE_ID,
+                platform="sensor",
+                backing_entity_id="sensor.backing_power",
+            ),
+        ),
+    )
+    store = Store[dict[str, list[dict[str, StoredValue]]]](
+        hass,
+        STORAGE_VERSION,
+        f"{DOMAIN}.{CONFIG_ENTRY_ID}",
+    )
+    await store.async_save(persisted.as_dict())
+    entry = MockConfigEntry(
+        data={},
+        domain=DOMAIN,
+        source="user",
+        title="Logical Devices",
+        unique_id=DOMAIN,
+        entry_id=CONFIG_ENTRY_ID,
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    proxy_entity_id = er.async_get(hass).async_get_entity_id(
+        Platform.SENSOR, DOMAIN, SENSOR_PROXY_ID
+    )
+    assert proxy_entity_id is not None
+
+    for backing_value, proxy_value in (("unknown", "unknown"), ("15", "15")):
+        hass.states.async_set("sensor.backing_power", backing_value, attributes)
+        await hass.async_block_till_done()
+        state = hass.states.get(proxy_entity_id)
+        assert state is not None
+        assert state.state == proxy_value
